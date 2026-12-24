@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Mejor Valor Bolsa
+## Notes: Muestra en la ventana de bolsas lo que vale lo que llevas y cuánto has ganado en tu aventura.
+## Version: @version@
+## OptionalDeps: Auctionator
+## SavedVariablesPerCharacter: MejorValorBolsaAventura, MejorValorBolsaSubastas
+
+MejorValorBolsa.lua
