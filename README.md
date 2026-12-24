@@ -23,6 +23,10 @@ Descarga el zip de la [última versión](https://github.com/juanca37/wow-addons/
 
 ## Publicar una versión
 
+En GitHub: **Actions > Publicar versión > Run workflow**, escribe la versión (`v3.2.0`) y confirma. Funciona también desde el navegador del móvil.
+
+O desde la terminal:
+
 ```
 git tag v3.2.0
 git push origin v3.2.0
