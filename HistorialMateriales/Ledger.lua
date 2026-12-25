@@ -63,6 +63,11 @@ function H.DayKey(t)
     return date("%Y-%m-%d", t)
 end
 
+-- Nothing is recorded while the feature is off.
+function H.IsRecording()
+    return JA.IsFeatureEnabled("HistorialMateriales")
+end
+
 function H.IsTracked(itemID)
     return JA.Recipe(itemID) ~= nil or JA.IsMaterial(itemID)
 end
@@ -131,13 +136,14 @@ end
 -- ----------------------------------------------------------------------------
 
 function H.RecordPurchase(material, n, cost)
+    if not H.IsRecording() then return end
     table.insert(GetList(H.DB().lots, material), { t = time(), kind = "purchase", n = n, remaining = n, cost = cost })
     NotifyChange()
 end
 
 -- Material that cost nothing. `asOldest` puts it before every other lot.
 function H.RecordFree(material, n, asOldest)
-    if n <= 0 then return end
+    if n <= 0 or not H.IsRecording() then return end
     local lots = GetList(H.DB().lots, material)
     local last = lots[#lots]
     if asOldest then
@@ -173,7 +179,7 @@ end
 
 -- `income` is what you receive, after the cut. `channel`: "vendor" or "auction".
 function H.RecordSale(itemID, n, income, channel)
-    if n <= 0 or not H.IsTracked(itemID) then return end
+    if n <= 0 or not H.IsRecording() or not H.IsTracked(itemID) then return end
     local now = time()
     for _, part in ipairs(Materials(itemID, n, income)) do
         local paid, cost = ConsumeLots(part.material, part.units)
@@ -214,6 +220,7 @@ end
 
 -- Buying back from the vendor undoes the last sale of that item, in every material.
 function H.RecordBuyback(itemID, n)
+    if not H.IsRecording() then return end
     local last, found = 0, {}
     for material, sales in pairs(H.DB().sales) do
         for i = #sales, 1, -1 do

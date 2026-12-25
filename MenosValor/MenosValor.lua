@@ -129,6 +129,8 @@ local function MarkNext()
         JA.FormatMoney(stack.value)))
 end
 
+local buttons = {}
+
 local function CreateButton(parent, money)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(14, 14)
@@ -148,6 +150,13 @@ local function CreateButton(parent, money)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    buttons[#buttons + 1] = button
+end
+
+local function OnToggled()
+    local enabled = JA.IsFeatureEnabled("MenosValor")
+    for _, button in ipairs(buttons) do button:SetShown(enabled) end
+    if not enabled then ClearMark() end
 end
 
 local events = CreateFrame("Frame")
@@ -162,8 +171,16 @@ events:SetScript("OnEvent", function(_, event)
         CreateButton(bag.window, bag.money)
         bag.window:HookScript("OnHide", ClearMark)
     end
+    OnToggled()
+    JA.OnFeatureToggled("MenosValor", OnToggled)
 end)
 
 -- /menosvalor: same as the button, in case you use another bag addon.
 SLASH_MENOSVALOR1 = "/menosvalor"
-SlashCmdList["MENOSVALOR"] = MarkNext
+SlashCmdList["MENOSVALOR"] = function()
+    if JA.IsFeatureEnabled("MenosValor") then
+        MarkNext()
+    else
+        JA.Print("Menos Valor está apagado. Se enciende en /juan, en Ajustes.")
+    end
+end

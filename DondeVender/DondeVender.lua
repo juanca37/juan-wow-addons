@@ -65,14 +65,15 @@ local RenderAll
 
 local function Render(button)
     local data = buttons[button]
-    local texture = data.itemID and Advice(data.itemID, data.link)
+    local enabled = JA.IsFeatureEnabled("DondeVender")
+    local texture = enabled and data.itemID and Advice(data.itemID, data.link)
     if texture then
         data.marker:SetTexture(texture)
         data.marker:Show()
         return
     end
     data.marker:Hide()
-    if data.itemID and not retryPending and button:IsVisible() then
+    if enabled and data.itemID and not retryPending and button:IsVisible() then
         retryPending = true
         C_Timer.After(1, RenderAll)
     end
@@ -104,6 +105,7 @@ end
 -- ----------------------------------------------------------------------------
 
 local function OnTooltip(tooltip)
+    if not JA.IsFeatureEnabled("DondeVender") then return end
     if tooltip ~= GameTooltip or not (AuctionHouseFrame and AuctionHouseFrame:IsShown()) then return end
     local _, link, itemID = TooltipUtil.GetDisplayedItem(tooltip)
     if not itemID or (issecretvalue and issecretvalue(itemID)) then return end
@@ -123,6 +125,7 @@ events:SetScript("OnEvent", function()
     end
     hooksecurefunc(AuctionatorGroupsViewItemMixin, "SetItemInfo", OnItemSet)
     JA.OnConversionsChanged(RenderAll)
+    JA.OnFeatureToggled("DondeVender", RenderAll)
     local api = JA.Auctionator()
     if api and api.RegisterForDBUpdate then pcall(api.RegisterForDBUpdate, ADDON_NAME, RenderAll) end
 end)

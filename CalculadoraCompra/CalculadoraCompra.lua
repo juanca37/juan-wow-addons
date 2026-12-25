@@ -403,6 +403,7 @@ events:SetScript("OnEvent", function(_, event, payload)
         return
     end
     lastEvent = event
+    if not JA.IsFeatureEnabled("CalculadoraCompra") then return end
     if event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then
         wipe(found)
         AddResults(C_AuctionHouse.GetBrowseResults())
@@ -415,6 +416,13 @@ events:SetScript("OnEvent", function(_, event, payload)
         local listings, complete = ReadItemListings(payload)
         ShowMaterial(payload.itemID, listings, complete)
     end
+end)
+
+JA.OnFeatureToggled("CalculadoraCompra", function()
+    if JA.IsFeatureEnabled("CalculadoraCompra") then return end -- shows up on the next search
+    current = nil
+    wipe(found)
+    if panel then panel:Hide() end
 end)
 
 JA.OnConversionsChanged(function()

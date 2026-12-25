@@ -290,6 +290,7 @@ function Refresh()
         text = text .. "  " .. SignedMoney(Earned(), ShortMoney)
     end
     for _, button in pairs(buttons) do
+        button:SetShown(JA.IsFeatureEnabled("MejorValorBolsa"))
         button.text:SetText(text)
         button:SetWidth(math.max(button.text:GetStringWidth(), 20))
     end
@@ -322,6 +323,7 @@ local function Initialize()
         Refresh()
         if Adventure() then Adventure().start = Adventure().start + value - before end
     end)
+    JA.OnFeatureToggled("MejorValorBolsa", function() Refresh() end)
     local api = JA.Auctionator()
     if api and api.RegisterForDBUpdate then
         pcall(api.RegisterForDBUpdate, "MejorValorBolsa", RequestRefresh) -- after an auction house scan

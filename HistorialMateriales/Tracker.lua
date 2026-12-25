@@ -147,6 +147,7 @@ end
 -- The first time a material is tracked, whatever you already carry has no cost.
 -- What is already crafted counts as the material it came from.
 local function RecordInitialStock()
+    if not H.IsRecording() then return end
     local initialStock = H.DB().initialStock
     local new = {}
     for _, material in ipairs(JuansAddons.Materials()) do
@@ -176,7 +177,7 @@ end
 -- Same for whatever was already listed at the auction house.
 local function RecordInitialAuctions()
     local db = H.DB()
-    if db.initialAuctions or C_AuctionHouse.GetNumOwnedAuctions() == 0 then return end
+    if db.initialAuctions or not H.IsRecording() or C_AuctionHouse.GetNumOwnedAuctions() == 0 then return end
     db.initialAuctions = true
     for i = 1, C_AuctionHouse.GetNumOwnedAuctions() do
         local info = C_AuctionHouse.GetOwnedAuctionInfo(i)
@@ -200,6 +201,7 @@ events:SetScript("OnEvent", function(_, event, a, b)
         C_Timer.After(3, function() -- bags take a moment to be ready
             RecordInitialStock()
             JuansAddons.OnRecipesLearned(RecordInitialStock)
+            JuansAddons.OnFeatureToggled("HistorialMateriales", RecordInitialStock)
         end)
     elseif event == "PLAYER_MONEY" then
         OnMoneyChanged()

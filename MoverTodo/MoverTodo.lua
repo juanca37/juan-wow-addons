@@ -90,7 +90,7 @@ events:SetScript("OnEvent", function(_, event, interaction)
         JA.Print("tienes Move 'em All, que hace lo mismo que Mover Todo. Quita uno de los dos; mientras, Mover Todo no actúa.")
     else
         hooksecurefunc("HandleModifiedItemClick", function(_, itemButton)
-            if IsShiftKeyDown() and GetMouseButtonClicked() == "RightButton"
+            if JA.IsFeatureEnabled("MoverTodo") and IsShiftKeyDown() and GetMouseButtonClicked() == "RightButton"
                 and itemButton and itemButton.IsBagAndSlot and itemButton:IsBagAndSlot() then
                 MoveAll(itemButton:GetBagAndSlot())
             end

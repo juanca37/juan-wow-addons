@@ -37,6 +37,7 @@ local function FitsInStacks(itemID, quantity)
 end
 
 local function ShouldLeave(mail, attachment)
+    if not JA.IsFeatureEnabled("CorreoConHueco") then return false end
     if FreeSlots(0, LAST_NORMAL_BAG) > SLOTS_TO_KEEP then return false end
     if C_Mail.HasInboxMoney(mail) or not HasInboxItem(mail, attachment) then return false end
     local _, itemID, _, quantity = GetInboxItem(mail, attachment)

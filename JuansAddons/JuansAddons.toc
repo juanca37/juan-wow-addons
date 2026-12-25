@@ -11,3 +11,4 @@ JuansAddons.lua
 Conversions.lua
 Window.lua
 RecipesTab.lua
+Features.lua
