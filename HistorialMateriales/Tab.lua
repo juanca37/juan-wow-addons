@@ -44,7 +44,7 @@ local function BuildLines(days)
                 lines[#lines + 1] = { text = ("%s  Vendiste %s %s %s a %s (%s)%s"):format(date("%H:%M", sale.t),
                     RoundText(sale.n), JA.ItemName(sale.itemID), sale.channel == "vendor" and "al vendedor" or "en subasta",
                     JA.FormatMoney(sale.income / sale.n), JA.FormatMoney(sale.income),
-                    free >= 1 and (", " .. RoundText(free) .. " sin coste") or "") }
+                    free >= 1 and (", " .. RoundText(free) .. " sin coste") or "") .. (sale.shared and ", su parte" or "") }
             end
         end
     end

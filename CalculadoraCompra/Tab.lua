@@ -57,4 +57,6 @@ local function Render(frame)
     frame.list:SetLines(lines)
 end
 
-JA.AddTab("calculator", "Calculadora", 3, Create, Render)
+JA.AddTab("calculator", "Calculadora", 3, Create, function(frame)
+    JA.Cached(function() Render(frame) end)
+end)

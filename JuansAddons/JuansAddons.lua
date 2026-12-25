@@ -89,20 +89,48 @@ local function RawValue(info)
 end
 
 -- Value of a stack. Soulbound and grey items use the vendor price, and materials
--- with a conversion (Conversions.lua) are worth what is crafted with them.
--- The second value, only with a conversion, is what it would be worth raw.
+-- with an enabled recipe (Conversions.lua) are worth what is crafted with them.
+-- The second value, only if crafted, is what it would be worth raw.
 -- Returns nil if the game has not loaded some item yet.
 function JA.StackValue(info)
     local raw = RawValue(info)
     if not raw then return nil end
-    local conversion = not info.isBound and JA.Conversion(info.itemID)
-    if not conversion then return raw end
+    if info.isBound or info.quality == POOR_QUALITY or not JA.IsMaterial(info.itemID) then return raw end
+    local value, unitRaw = JA.MaterialValue(info.itemID, info.hyperlink)
+    if not value then return nil end
+    if not unitRaw then return raw end
+    return value * (info.stackCount or 1), raw
+end
 
-    if not conversion.value then return nil end
-    local crafted = conversion.value * (info.stackCount or 1)
-    -- Without an auction price for the result there is no comparison: use the higher.
-    if not conversion.hasPrice and crafted < raw then return raw end
-    return crafted, raw
+-- Value of several stacks together, also counting the recipes that take several
+-- materials: { total, missing, hasCrafted, betterRaw, batches }.
+-- missing: the game has not loaded something yet. betterRaw: { [itemID] = what you
+-- lose by crafting instead of selling it raw }. batches: see JA.Combine.
+local function BagValue(stacks)
+    local value = { total = 0, missing = false, hasCrafted = false, betterRaw = {} }
+    local have = {}
+    for _, info in ipairs(stacks) do
+        local best, raw = JA.StackValue(info)
+        if best then value.total = value.total + best else value.missing = true end
+        if raw then
+            value.hasCrafted = true
+            if raw > best then
+                value.betterRaw[info.itemID] = (value.betterRaw[info.itemID] or 0) + raw - best
+            end
+        end
+        if not info.isBound and info.quality ~= POOR_QUALITY and JA.IsMaterial(info.itemID) then
+            have[info.itemID] = (have[info.itemID] or 0) + (info.stackCount or 1)
+        end
+    end
+    local notLoaded
+    value.batches, notLoaded = JA.Combine(have)
+    value.missing = value.missing or notLoaded
+    for _, batch in ipairs(value.batches) do value.total = value.total + batch.gain end
+    return value
+end
+
+function JA.BagValue(stacks)
+    return JA.Cached(function() return BagValue(stacks) end)
 end
 
 -- ----------------------------------------------------------------------------

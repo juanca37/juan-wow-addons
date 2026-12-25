@@ -8,9 +8,7 @@ local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4
 
 local buttons = {} -- [window] = button with the value
 local value = 0
-local dataMissing = false
-local hasCrafted = false
-local betterRaw = {} -- [itemID] = what you lose by crafting instead of selling the material
+local bagValue = { missing = true, betterRaw = {}, batches = {} } -- what JA.BagValue returned last time
 local pending = false
 local events = CreateFrame("Frame")
 local Refresh
@@ -20,25 +18,14 @@ local Refresh
 -- ----------------------------------------------------------------------------
 
 local function Calculate()
-    local total = 0
-    dataMissing, hasCrafted = false, false
-    wipe(betterRaw)
+    local stacks = {}
     for bag = 0, LAST_BAG do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info then
-                local best, raw = JA.StackValue(info)
-                if best then total = total + best else dataMissing = true end
-                if raw then
-                    hasCrafted = true
-                    if raw > best then
-                        betterRaw[info.itemID] = (betterRaw[info.itemID] or 0) + raw - best
-                    end
-                end
-            end
+            stacks[#stacks + 1] = C_Container.GetContainerItemInfo(bag, slot)
         end
     end
-    return math.floor(total)
+    bagValue = JA.BagValue(stacks)
+    return math.floor(bagValue.total)
 end
 
 -- ----------------------------------------------------------------------------
@@ -88,7 +75,7 @@ end
 
 local function ToggleAdventure()
     Refresh()
-    if dataMissing then
+    if bagValue.missing then
         print("Mejor Valor Bolsa: el juego aún está cargando tus objetos, prueba en unos segundos.")
         return
     end
@@ -218,13 +205,17 @@ local function OnEnter(self)
         GameTooltip:AddDoubleLine("Total", FullMoney(value + GetMoney()), 0.25, 1, 0.25, 0.25, 1, 0.25)
         GameTooltip:AddLine("Abre la subasta para contar lo que tienes puesto", 0.7, 0.7, 0.7)
     end
-    if hasCrafted then
+    if bagValue.hasCrafted or #bagValue.batches > 0 then
         GameTooltip:AddLine("Los materiales cuentan ya fabricados", 0.7, 0.7, 0.7)
     end
-    if next(betterRaw) then
+    for _, batch in ipairs(bagValue.batches) do
+        GameTooltip:AddDoubleLine(("  %s x%d"):format(JA.ItemName(batch.result), batch.count), FullMoney(batch.value),
+            0.7, 0.7, 0.7, 1, 1, 1)
+    end
+    if next(bagValue.betterRaw) then
         GameTooltip:AddLine("Ahora mismo se venden mejor sin fabricar:", 1, 0.5, 0.25)
-        for itemID, difference in pairs(betterRaw) do
-            GameTooltip:AddDoubleLine("  " .. (C_Item.GetItemNameByID(itemID) or "?"), "+" .. FullMoney(difference), 1, 0.5, 0.25, 1, 1, 1)
+        for itemID, difference in pairs(bagValue.betterRaw) do
+            GameTooltip:AddDoubleLine("  " .. JA.ItemName(itemID), "+" .. FullMoney(difference), 1, 0.5, 0.25, 1, 1, 1)
         end
     end
     if not JA.Auctionator() then
@@ -370,7 +361,7 @@ events:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_MONEY" then
         OnMoneyChanged()
         RequestRefresh()
-    elseif event ~= "GET_ITEM_INFO_RECEIVED" or dataMissing then
+    elseif event ~= "GET_ITEM_INFO_RECEIVED" or bagValue.missing then
         RequestRefresh()
     end
 end)

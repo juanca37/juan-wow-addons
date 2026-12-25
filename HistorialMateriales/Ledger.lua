@@ -6,8 +6,10 @@
 -- HistorialMaterialesDB = {
 --   lots  = { [material] = { { t, kind, n, remaining, cost }, ... } },
 --            kind: "purchase", "free" (no cost) or "returned" (bought back from the vendor)
---   sales = { [material] = { { t, itemID, channel, n, income, material, paid, cost }, ... } },
---            material: units of material consumed; paid: how many of them were bought
+--   sales = { [material] = { { t, itemID, channel, n, income, material, paid, cost, total, shared }, ... } },
+--            material: units of material consumed; paid: how many of them were bought;
+--            total: items sold, n of them made from this material;
+--            shared: true if the item takes more materials, and income is only its share
 --   initialStock = { [material] = true }, initialAuctions = true once recorded
 -- }
 
@@ -61,15 +63,67 @@ function H.DayKey(t)
     return date("%Y-%m-%d", t)
 end
 
--- The material an item is made from and how much each one uses. A material sold
--- raw uses itself. nil if it is not tracked.
-function H.SourceMaterial(itemID)
-    local recipe = JA.Recipe(itemID)
-    if recipe then
-        local material, uses = next(recipe.reagents)
-        return material, uses / recipe.makes
+function H.IsTracked(itemID)
+    return JA.Recipe(itemID) ~= nil or JA.IsMaterial(itemID)
+end
+
+local function Remaining(material)
+    local remaining = 0
+    for _, lot in ipairs(H.DB().lots[material] or {}) do remaining = remaining + lot.remaining end
+    return remaining
+end
+
+-- Splits `n` of an item, sold for `income`, into the materials it is made from:
+-- { { material, units, n, income, shared }, ... }. A bar uses up the bars you have
+-- recorded and then ore. Income is shared according to what each material is worth,
+-- after paying for the reagents that vendors sell.
+local function Split(itemID, n, income, parts, shared, depth)
+    local recipe = depth < 5 and JA.Recipe(itemID) or nil
+    if JA.IsMaterial(itemID) then
+        local own = recipe and math.min(n, Remaining(itemID)) or n
+        if own > 0 then
+            parts[#parts + 1] = { material = itemID, units = own, n = own, income = income * own / n, shared = shared }
+        end
+        if own == n then return parts end
+        n, income = n - own, income * (n - own) / n
     end
-    if JA.IsMaterial(itemID) then return itemID, 1 end
+    if not recipe then return parts end
+
+    local reagents, worth = {}, 0
+    for reagent, count in pairs(recipe.reagents) do
+        local units = n * count / recipe.makes
+        if JA.VendorPrice(reagent) then
+            income = income - units * JA.VendorPrice(reagent)
+        else
+            local reagentWorth = units * math.max(JA.UnitValue(reagent) or 1, 1)
+            reagents[#reagents + 1] = { itemID = reagent, units = units, worth = reagentWorth }
+            worth = worth + reagentWorth
+        end
+    end
+    table.sort(reagents, function(a, b) return a.itemID < b.itemID end)
+    for _, reagent in ipairs(reagents) do
+        local first = #parts + 1
+        Split(reagent.itemID, reagent.units, income * reagent.worth / worth, parts, shared or #reagents > 1, depth + 1)
+        -- Count the items sold, not the reagents they took.
+        for i = first, #parts do parts[i].n = parts[i].n * n / reagent.units end
+    end
+    return parts
+end
+
+-- The same material can show up twice: once on its own and once inside a bar.
+local function Materials(itemID, n, income)
+    local list, byMaterial = {}, {}
+    for _, part in ipairs(Split(itemID, n, income, {}, false, 0)) do
+        local same = byMaterial[part.material]
+        if same then
+            same.units, same.income = same.units + part.units, same.income + part.income
+            same.n = math.min(same.n + part.n, n)
+        else
+            byMaterial[part.material] = part
+            list[#list + 1] = part
+        end
+    end
+    return list
 end
 
 -- ----------------------------------------------------------------------------
@@ -96,6 +150,11 @@ function H.RecordFree(material, n, asOldest)
     NotifyChange()
 end
 
+-- The materials of something you already had, with no cost.
+function H.RecordFreeItem(itemID, n)
+    for _, part in ipairs(Materials(itemID, n, 0)) do H.RecordFree(part.material, part.units, true) end
+end
+
 -- Consumes material from the lots. Returns how much was bought and what it cost.
 local function ConsumeLots(material, quantity)
     local paid, cost = 0, 0
@@ -114,48 +173,62 @@ end
 
 -- `income` is what you receive, after the cut. `channel`: "vendor" or "auction".
 function H.RecordSale(itemID, n, income, channel)
-    local material, ratio = H.SourceMaterial(itemID)
-    if not material or n <= 0 then return end
-    local spent = n * ratio
-    local paid, cost = ConsumeLots(material, spent)
-    local sales = GetList(H.DB().sales, material)
-    local sale = sales[#sales]
-    -- Consecutive identical sales on the same day are merged.
-    if not (sale and sale.itemID == itemID and sale.channel == channel and H.DayKey(sale.t) == H.DayKey(time())) then
-        sale = { itemID = itemID, channel = channel, n = 0, income = 0, material = 0, paid = 0, cost = 0 }
-        sales[#sales + 1] = sale
+    if n <= 0 or not H.IsTracked(itemID) then return end
+    local now = time()
+    for _, part in ipairs(Materials(itemID, n, income)) do
+        local paid, cost = ConsumeLots(part.material, part.units)
+        local sales = GetList(H.DB().sales, part.material)
+        local sale = sales[#sales]
+        -- Consecutive identical sales on the same day are merged.
+        if not (sale and sale.itemID == itemID and sale.channel == channel and H.DayKey(sale.t) == H.DayKey(now)) then
+            sale = { itemID = itemID, channel = channel, n = 0, income = 0, material = 0, paid = 0, cost = 0,
+                total = 0, shared = part.shared or nil }
+            sales[#sales + 1] = sale
+        end
+        sale.t = now
+        sale.total = sale.total or sale.n
+        sale.n, sale.income, sale.material = sale.n + part.n, sale.income + part.income, sale.material + part.units
+        sale.paid, sale.cost, sale.total = sale.paid + paid, sale.cost + cost, sale.total + n
     end
-    sale.t = time()
-    sale.n, sale.income, sale.material = sale.n + n, sale.income + income, sale.material + spent
-    sale.paid, sale.cost = sale.paid + paid, sale.cost + cost
     NotifyChange()
 end
 
--- Buying back from the vendor undoes the sale and returns the material with its cost.
+-- Takes `n` items out of a sale and returns their material with its cost.
+local function UndoSale(sales, index, material, n)
+    local sale = sales[index]
+    sale.total = sale.total or sale.n -- 3.6.0 did not save it
+    local share = math.min(n / sale.total, 1)
+    local paid, free = sale.paid * share, (sale.material - sale.paid) * share
+    local lots = GetList(H.DB().lots, material)
+    if free > 0 then
+        table.insert(lots, 1, { t = sale.t, kind = "free", n = free, remaining = free, cost = 0 })
+    end
+    if paid > 0 then
+        table.insert(lots, 1, { t = sale.t, kind = "returned", n = paid, remaining = paid, cost = sale.cost * share })
+    end
+    for _, field in ipairs({ "n", "income", "material", "paid", "cost", "total" }) do
+        sale[field] = sale[field] * (1 - share)
+    end
+    if share == 1 then table.remove(sales, index) end
+end
+
+-- Buying back from the vendor undoes the last sale of that item, in every material.
 function H.RecordBuyback(itemID, n)
-    local material = H.SourceMaterial(itemID)
-    if not material then return end
-    local sales = GetList(H.DB().sales, material)
-    for i = #sales, 1, -1 do
-        local sale = sales[i]
-        if sale.itemID == itemID and sale.channel == "vendor" then
-            local share = math.min(n / sale.n, 1)
-            local paid, free = sale.paid * share, (sale.material - sale.paid) * share
-            local lots = GetList(H.DB().lots, material)
-            if free > 0 then
-                table.insert(lots, 1, { t = sale.t, kind = "free", n = free, remaining = free, cost = 0 })
+    local last, found = 0, {}
+    for material, sales in pairs(H.DB().sales) do
+        for i = #sales, 1, -1 do
+            if sales[i].itemID == itemID and sales[i].channel == "vendor" then
+                found[material] = i
+                last = math.max(last, sales[i].t)
+                break
             end
-            if paid > 0 then
-                table.insert(lots, 1, { t = sale.t, kind = "returned", n = paid, remaining = paid, cost = sale.cost * share })
-            end
-            for _, field in ipairs({ "n", "income", "material", "paid", "cost" }) do
-                sale[field] = sale[field] * (1 - share)
-            end
-            if share == 1 then table.remove(sales, i) end
-            NotifyChange()
-            return
         end
     end
+    for material, index in pairs(found) do
+        local sales = H.DB().sales[material]
+        if sales[index].t == last then UndoSale(sales, index, material, n) end
+    end
+    NotifyChange()
 end
 
 -- ----------------------------------------------------------------------------

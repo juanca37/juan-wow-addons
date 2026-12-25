@@ -33,7 +33,7 @@ end
 
 local function ReadStack(bag, slot)
     local info = C_Container.GetContainerItemInfo(bag, slot)
-    if not info or info.hasNoValue or not H.SourceMaterial(info.itemID) then return nil end
+    if not info or info.hasNoValue or not H.IsTracked(info.itemID) then return nil end
     local price = select(11, C_Item.GetItemInfo(info.itemID)) or 0
     local n = info.stackCount or 1
     return { id = StackGUID(bag, slot), bag = bag, slot = slot, itemID = info.itemID, n = n, income = price * n }
@@ -70,7 +70,7 @@ hooksecurefunc("BuybackItem", function(index)
     local _, _, price, n = GetBuybackItemInfo(index)
     local link = GetBuybackItemLink(index)
     local itemID = link and C_Item.GetItemInfoInstant(link)
-    if itemID and price and n and H.SourceMaterial(itemID) then
+    if itemID and price and n and H.IsTracked(itemID) then
         pendingBuybacks[#pendingBuybacks + 1] = { itemID = itemID, n = n, price = price, expires = GetTime() + MONEY_TIMEOUT }
     end
 end)
@@ -83,10 +83,9 @@ local mailSale -- { itemID, n, income, money, expires } waiting for the gold to 
 
 -- The invoice only has the name, so look it up among the tracked items.
 local function FindByName(name)
-    for _, material in ipairs(JuansAddons.Materials()) do
-        if C_Item.GetItemNameByID(material) == name then return material end
-        for _, option in ipairs(JuansAddons.Options(material)) do
-            if C_Item.GetItemNameByID(option.result) == name then return option.result end
+    for _, items in ipairs({ JuansAddons.Materials(), JuansAddons.Results() }) do
+        for _, itemID in ipairs(items) do
+            if C_Item.GetItemNameByID(itemID) == name then return itemID end
         end
     end
 end
@@ -146,15 +145,28 @@ local function OnLoot(text)
 end
 
 -- The first time a material is tracked, whatever you already carry has no cost.
+-- What is already crafted counts as the material it came from.
 local function RecordInitialStock()
-    local db = H.DB()
+    local initialStock = H.DB().initialStock
+    local new = {}
     for _, material in ipairs(JuansAddons.Materials()) do
-        if not db.initialStock[material] then
-            db.initialStock[material] = true
+        if not initialStock[material] then new[#new + 1] = material end
+    end
+    -- A bar that was already counted as ore is not counted again.
+    local counted = {}
+    for _, material in ipairs(new) do
+        local recipe = JuansAddons.Recipe(material)
+        local ore = recipe and next(recipe.reagents)
+        counted[material] = ore and next(recipe.reagents, ore) == nil and initialStock[ore]
+    end
+    for _, material in ipairs(new) do
+        initialStock[material] = true
+        if not counted[material] then
             local n = C_Item.GetItemCount(material, true) or 0
-            local conversion = JuansAddons.Conversion(material)
-            if conversion then
-                n = n + (C_Item.GetItemCount(conversion.result, true) or 0) * conversion.uses / conversion.makes
+            for _, option in ipairs(JuansAddons.Options(material)) do
+                if option.enabled and #option.others == 0 and not JuansAddons.IsMaterial(option.result) then
+                    n = n + (C_Item.GetItemCount(option.result, true) or 0) * option.uses / option.makes
+                end
             end
             H.RecordFree(material, n, true)
         end
@@ -168,9 +180,9 @@ local function RecordInitialAuctions()
     db.initialAuctions = true
     for i = 1, C_AuctionHouse.GetNumOwnedAuctions() do
         local info = C_AuctionHouse.GetOwnedAuctionInfo(i)
-        local material, ratio
-        if info then material, ratio = H.SourceMaterial(info.itemKey.itemID) end
-        if material then H.RecordFree(material, (info.quantity or 0) * ratio, true) end
+        if info and H.IsTracked(info.itemKey.itemID) then
+            H.RecordFreeItem(info.itemKey.itemID, info.quantity or 0)
+        end
     end
 end
 
@@ -185,7 +197,10 @@ end
 events:SetScript("OnEvent", function(_, event, a, b)
     if event == "PLAYER_LOGIN" then
         gold = GetMoney()
-        C_Timer.After(3, RecordInitialStock) -- bags take a moment to be ready
+        C_Timer.After(3, function() -- bags take a moment to be ready
+            RecordInitialStock()
+            JuansAddons.OnRecipesLearned(RecordInitialStock)
+        end)
     elseif event == "PLAYER_MONEY" then
         OnMoneyChanged()
     elseif event == "CHAT_MSG_LOOT" then

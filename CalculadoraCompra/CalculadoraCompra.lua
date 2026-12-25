@@ -60,15 +60,25 @@ local function SalePrices(result)
     return vendor, JA.AuctionPrice(nil, result) * (1 - JA.AUCTION_CUT)
 end
 
+-- What the other materials of a craft cost, or nil if it has not loaded yet.
+local function OthersPrice(conversion)
+    return #conversion.others == 0 and 0 or JA.OthersPrice(conversion)
+end
+
+-- What one unit of the material gives if the result sells for `salePrice`.
+local function PerMaterial(salePrice, conversion, othersPrice)
+    return (salePrice * conversion.makes - othersPrice) / conversion.uses
+end
+
 -- Profit from buying `units` that cost `cost` in total.
-local function Profit(units, cost, salePrice, conversion)
-    return math.floor(units / conversion.uses) * conversion.makes * salePrice - cost
+local function Profit(units, cost, salePrice, conversion, othersPrice)
+    return math.floor(units / conversion.uses) * (conversion.makes * salePrice - othersPrice) - cost
 end
 
 -- One step per price that makes money: if you buy up to that price, how many you
 -- get, the profit on the most expensive one and the total profit.
-local function ProfitSteps(listings, salePrice, conversion)
-    local perMaterial = salePrice * conversion.makes / conversion.uses
+local function ProfitSteps(listings, salePrice, conversion, othersPrice)
+    local perMaterial = PerMaterial(salePrice, conversion, othersPrice)
     local list, units, cost = {}, 0, 0
     for i, listing in ipairs(listings) do
         if listing.price >= perMaterial then break end
@@ -76,7 +86,7 @@ local function ProfitSteps(listings, salePrice, conversion)
         local nextListing = listings[i + 1]
         if not nextListing or nextListing.price ~= listing.price then
             list[#list + 1] = { price = listing.price, units = units, each = perMaterial - listing.price,
-                total = Profit(units, cost, salePrice, conversion) }
+                total = Profit(units, cost, salePrice, conversion, othersPrice) }
         end
     end
     return list
@@ -153,10 +163,13 @@ local function RenderResults()
     local rows, missing = {}, false
     for material, price in pairs(found) do
         local conversion = JA.Conversion(material)
-        local vendor, auction
-        if conversion then vendor, auction = SalePrices(conversion.result) end
-        if vendor then
-            local profit = math.max(vendor, auction) * conversion.makes / conversion.uses - price
+        local vendor, auction, othersPrice
+        if conversion then
+            vendor, auction = SalePrices(conversion.result)
+            othersPrice = OthersPrice(conversion)
+        end
+        if vendor and othersPrice then
+            local profit = PerMaterial(math.max(vendor, auction), conversion, othersPrice) - price
             rows[#rows + 1] = { material = material, price = price, profit = profit }
         elseif conversion then
             C_Item.RequestLoadItemDataByID(conversion.result)
@@ -193,7 +206,8 @@ local function Render()
         return
     end
     local vendor, auction = SalePrices(conversion.result)
-    if not vendor then
+    local othersPrice = OthersPrice(conversion)
+    if not vendor or not othersPrice then
         panel:Hide()
         return
     end
@@ -207,20 +221,24 @@ local function Render()
 
     -- The vendor always pays. The auction price only counts if the vendor gives no profit.
     local salePrice, channel = vendor, "al vendedor"
-    local steps = ProfitSteps(listings, salePrice, conversion)
+    local steps = ProfitSteps(listings, salePrice, conversion, othersPrice)
     if #steps == 0 and auction > vendor then
         salePrice, channel = auction, "en subasta, si se vende"
-        steps = ProfitSteps(listings, salePrice, conversion)
+        steps = ProfitSteps(listings, salePrice, conversion, othersPrice)
     end
     local text = ("Cada uno: %s %s"):format(JA.FormatMoney(salePrice), channel)
+
+    if #conversion.others > 0 then
+        text = text .. ("\nCada vez necesitas también %s (%s)"):format(JA.OthersText(conversion), JA.FormatMoney(othersPrice))
+    end
 
     current.quantity = SelectedQuantity()
     local units, cost, highestPrice = PurchaseCost(listings, current.quantity or 0)
     if units > 1 then
         text = text .. ("\n\nSi compras %d, hasta %s:\nTe cuestan %s\nCon el más caro: %s\nEn total: %s"):format(
             units, JA.FormatMoney(highestPrice), JA.FormatMoney(cost),
-            JA.SignedMoney(salePrice * conversion.makes / conversion.uses - highestPrice),
-            JA.SignedMoney(Profit(units, cost, salePrice, conversion)))
+            JA.SignedMoney(PerMaterial(salePrice, conversion, othersPrice) - highestPrice),
+            JA.SignedMoney(Profit(units, cost, salePrice, conversion, othersPrice)))
     end
 
     local footer = {}
@@ -316,7 +334,8 @@ end
 -- The name and price of the crafted item can take a while to arrive.
 local function RenderWhenLoaded(request, result, retries)
     if current ~= request then return end
-    if C_Item.GetItemInfo(result) or retries == 0 then
+    local conversion = JA.Conversion(request.material)
+    if (C_Item.GetItemInfo(result) and conversion and OthersPrice(conversion)) or retries == 0 then
         Render()
         return
     end
