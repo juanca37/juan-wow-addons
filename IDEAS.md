@@ -28,6 +28,17 @@ Cada material sale con las recetas que el personaje se sabe y una casilla en cad
 
 Bronce, acero y demás. Lo que llevas en la bolsa se reparte sin contar nada dos veces, y lo que sobra cuenta suelto.
 
+## 7. `/juan` como ventana principal
+
+Que `/juan` abra una ventana propia con pestañas, y no solo la pantalla de materiales:
+
+- **Recetas:** el selector de la idea 2.
+- **Historial:** lo que hoy abre `/historial`.
+- **Calculadora:** la tabla de ganancia. Los precios de cada lote solo se pueden leer con la subasta abierta.
+- **Ajustes:** una casilla para encender o apagar cada función.
+
+Encaja con la limpieza: con las casillas se pueden juntar los addons sin perder el poder apagarlos por separado.
+
 ## Limpieza
 
 Después de usarlos unos días: ver qué addons usa de verdad, y quitar o juntar el resto.
