@@ -23,16 +23,9 @@ Descarga el zip de la [última versión](https://github.com/juanca37/wow-addons/
 
 ## Publicar una versión
 
-En GitHub: **Actions > Publicar versión > Run workflow**, escribe la versión (`v3.2.0`) y confirma. Funciona también desde el navegador del móvil.
+Cambia el número del archivo `VERSION` y súbelo a `main`. GitHub crea el tag, empaqueta los addons y publica la versión. WowUp la encuentra en la siguiente comprobación.
 
-O desde la terminal:
-
-```
-git tag v3.2.0
-git push origin v3.2.0
-```
-
-GitHub empaqueta los addons y publica la versión. WowUp la encuentra en la siguiente comprobación.
+Los demás cambios en `main` no publican nada.
 
 ## Añadir un addon
 
