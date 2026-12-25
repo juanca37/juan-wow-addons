@@ -8,7 +8,7 @@ Un solo repo (`juan-wow-addons`) con varios addons para WoW Forever. Cada uno es
 
 Por comprobar en el juego: que lo vendido por cobrar se lea con el importe entero.
 
-**Menos Valor** (idea 1), **Mover Todo** (idea 4) y **Correo Con Hueco** (idea 5). Por probar en el juego.
+**Menos Valor** (idea 1) y **Correo Con Hueco** (idea 5), probados en el juego. **Mover Todo** (idea 4), por probar.
 
 **Conversiones (idea 3):** el paño mágico cuenta como venda y los minerales como lingotes. Por probar en el juego.
 
