@@ -1,129 +1,129 @@
--- Dónde Vender
--- Marca los iconos de la pestaña Venta de Auctionator con lo que más renta:
---   moneda     el vendedor
---   subastador la subasta
---   martillo   fabricar algo con ello y vender eso
---   ?          no hay precio de subasta para comparar
--- Con la subasta abierta, el tooltip de cualquier objeto dice los precios.
+-- Dónde Vender (where to sell)
+-- Marks the icons in Auctionator's Selling tab with the most profitable option:
+--   coin        the vendor
+--   auctioneer  the auction house
+--   anvil       crafting something with it and selling that
+--   ?           no auction price to compare with
+-- While the auction house is open, the tooltip of any item shows the prices.
 
-local NOMBRE = ...
+local ADDON_NAME = ...
 local JA = JuansAddons
 
-local MONEDA = "Interface\\MoneyFrame\\UI-GoldIcon"
-local SUBASTA = "Interface\\Minimap\\Tracking\\Auctioneer"
-local MARTILLO = "Interface\\Icons\\Trade_BlackSmithing"
-local DUDA = "Interface\\Icons\\INV_Misc_QuestionMark"
+local ICON_VENDOR = "Interface\\MoneyFrame\\UI-GoldIcon"
+local ICON_AUCTION = "Interface\\Minimap\\Tracking\\Auctioneer"
+local ICON_CRAFT = "Interface\\Icons\\Trade_BlackSmithing"
+local ICON_UNKNOWN = "Interface\\Icons\\INV_Misc_QuestionMark"
 
--- La subasta tiene que dar al menos un 20 % más que el vendedor: por menos no
--- compensan el depósito, la espera y el riesgo de que no se venda.
-local VENTAJA = 1.2
+-- The auction has to pay at least 20% more than the vendor: for less than that the
+-- deposit, the wait and the risk of not selling are not worth it.
+local AUCTION_ADVANTAGE = 1.2
 
-local botones = setmetatable({}, { __mode = "k" }) -- [botón] = { itemID, link, marca }
+local buttons = setmetatable({}, { __mode = "k" }) -- [button] = { itemID, link, marker }
 
--- La marca de un objeto y la línea que la explica. Sin marca, el juego aún no ha
--- cargado los datos.
-local function Consejo(itemID, link)
-    local vendedor = select(11, C_Item.GetItemInfo(itemID))
-    if not vendedor then
+-- The mark for an item and the line that explains it. No mark means the game has
+-- not loaded the data yet.
+local function Advice(itemID, link)
+    local vendor = select(11, C_Item.GetItemInfo(itemID))
+    if not vendor then
         C_Item.RequestLoadItemDataByID(itemID)
         return nil
     end
-    local subasta = JA.PrecioSubasta(link, itemID) * (1 - JA.COMISION)
+    local auction = JA.AuctionPrice(link, itemID) * (1 - JA.AUCTION_CUT)
 
-    local aviso = ""
+    local note = ""
     local conversion = JA.Conversion(itemID)
     if conversion then
-        local unidad, conPrecio = JA.ValorUnidad(conversion.resultado)
-        if not unidad then return nil end
-        local nombre = C_Item.GetItemNameByID(conversion.resultado) or "otra cosa"
-        local fabricado = unidad * conversion.saca / conversion.gasta
-        if fabricado > math.max(vendedor, subasta) then
-            return MARTILLO, ("Mejor fabricar %s: %s (sin fabricar: %s)"):format(nombre,
-                JA.Dinero(fabricado), JA.Dinero(math.max(vendedor, subasta)))
-        elseif conPrecio then
-            aviso = (". Como %s: %s"):format(nombre, JA.Dinero(fabricado))
+        local unit, hasPrice = JA.UnitValue(conversion.result)
+        if not unit then return nil end
+        local name = C_Item.GetItemNameByID(conversion.result) or "otra cosa"
+        local crafted = unit * conversion.makes / conversion.uses
+        if crafted > math.max(vendor, auction) then
+            return ICON_CRAFT, ("Mejor fabricar %s: %s (sin fabricar: %s)"):format(name,
+                JA.FormatMoney(crafted), JA.FormatMoney(math.max(vendor, auction)))
+        elseif hasPrice then
+            note = (". Como %s: %s"):format(name, JA.FormatMoney(crafted))
         else
-            aviso = (". Sin precio de subasta de %s"):format(nombre)
+            note = (". Sin precio de subasta de %s"):format(name)
         end
     end
 
-    if subasta <= 0 then
-        return DUDA, ("Sin precio de subasta. Vendedor: %s"):format(JA.Dinero(vendedor)) .. aviso
+    if auction <= 0 then
+        return ICON_UNKNOWN, ("Sin precio de subasta. Vendedor: %s"):format(JA.FormatMoney(vendor)) .. note
     end
-    if subasta >= vendedor * VENTAJA then
-        return SUBASTA, ("Mejor en subasta: %s (vendedor: %s)"):format(JA.Dinero(subasta), JA.Dinero(vendedor)) .. aviso
+    if auction >= vendor * AUCTION_ADVANTAGE then
+        return ICON_AUCTION, ("Mejor en subasta: %s (vendedor: %s)"):format(JA.FormatMoney(auction), JA.FormatMoney(vendor)) .. note
     end
-    local casi = subasta > vendedor and ", casi igual" or ""
-    return MONEDA, ("Mejor al vendedor: %s (subasta: %s%s)"):format(JA.Dinero(vendedor), JA.Dinero(subasta), casi) .. aviso
+    local nearly = auction > vendor and ", casi igual" or ""
+    return ICON_VENDOR, ("Mejor al vendedor: %s (subasta: %s%s)"):format(JA.FormatMoney(vendor), JA.FormatMoney(auction), nearly) .. note
 end
 
 -- ----------------------------------------------------------------------------
--- MARCAS
+-- MARKS
 -- ----------------------------------------------------------------------------
 
-local repasar = false
-local PintarTodos
+local retryPending = false
+local RenderAll
 
-local function Pintar(boton)
-    local dato = botones[boton]
-    local textura = dato.itemID and Consejo(dato.itemID, dato.link)
-    if textura then
-        dato.marca:SetTexture(textura)
-        dato.marca:Show()
+local function Render(button)
+    local data = buttons[button]
+    local texture = data.itemID and Advice(data.itemID, data.link)
+    if texture then
+        data.marker:SetTexture(texture)
+        data.marker:Show()
         return
     end
-    dato.marca:Hide()
-    if dato.itemID and not repasar and boton:IsVisible() then
-        repasar = true
-        C_Timer.After(1, PintarTodos)
+    data.marker:Hide()
+    if data.itemID and not retryPending and button:IsVisible() then
+        retryPending = true
+        C_Timer.After(1, RenderAll)
     end
 end
 
-function PintarTodos()
-    repasar = false
-    for boton in pairs(botones) do Pintar(boton) end
+function RenderAll()
+    retryPending = false
+    for button in pairs(buttons) do Render(button) end
 end
 
--- Auctionator reutiliza los mismos botones para objetos distintos, así que el dato
--- se cambia siempre, también cuando el botón se queda vacío.
-local function AlPonerObjeto(boton, info)
-    local dato = botones[boton]
-    if not dato then
-        dato = { marca = boton:CreateTexture(nil, "OVERLAY", nil, 7) }
-        dato.marca:SetSize(16, 16)
-        dato.marca:SetPoint("TOPLEFT", 2, -2)
-        botones[boton] = dato
+-- Auctionator reuses the same buttons for different items, so the data is always
+-- replaced, even when the button becomes empty.
+local function OnItemSet(button, info)
+    local data = buttons[button]
+    if not data then
+        data = { marker = button:CreateTexture(nil, "OVERLAY", nil, 7) }
+        data.marker:SetSize(16, 16)
+        data.marker:SetPoint("TOPLEFT", 2, -2)
+        buttons[button] = data
     end
-    dato.link = type(info) == "table" and info.itemLink or nil
-    dato.itemID = type(info) == "table" and info.itemID or nil
-    if not dato.itemID and dato.link then dato.itemID = C_Item.GetItemInfoInstant(dato.link) end
-    Pintar(boton)
+    data.link = type(info) == "table" and info.itemLink or nil
+    data.itemID = type(info) == "table" and info.itemID or nil
+    if not data.itemID and data.link then data.itemID = C_Item.GetItemInfoInstant(data.link) end
+    Render(button)
 end
 
 -- ----------------------------------------------------------------------------
 -- TOOLTIP
 -- ----------------------------------------------------------------------------
 
-local function AlVerTooltip(tooltip)
+local function OnTooltip(tooltip)
     if tooltip ~= GameTooltip or not (AuctionHouseFrame and AuctionHouseFrame:IsShown()) then return end
     local _, link, itemID = TooltipUtil.GetDisplayedItem(tooltip)
     if not itemID or (issecretvalue and issecretvalue(itemID)) then return end
-    local _, texto = Consejo(itemID, link)
-    if texto then tooltip:AddLine(texto, 1, 0.82, 0, true) end
+    local _, text = Advice(itemID, link)
+    if text then tooltip:AddLine(text, 1, 0.82, 0, true) end
 end
 
-TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, AlVerTooltip)
+TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, OnTooltip)
 
-local eventos = CreateFrame("Frame")
-eventos:RegisterEvent("PLAYER_LOGIN")
-eventos:SetScript("OnEvent", function()
-    -- Los botones se crean al abrir la subasta: hay que engancharse antes.
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_LOGIN")
+events:SetScript("OnEvent", function()
+    -- The buttons are created when the auction house opens: hook before that.
     if not (AuctionatorGroupsViewItemMixin and AuctionatorGroupsViewItemMixin.SetItemInfo) then
-        JA.Mensaje("Dónde Vender no reconoce esta versión de Auctionator y no marcará nada.")
+        JA.Print("Dónde Vender no reconoce esta versión de Auctionator y no marcará nada.")
         return
     end
-    hooksecurefunc(AuctionatorGroupsViewItemMixin, "SetItemInfo", AlPonerObjeto)
-    JA.AlCambiarConversiones(PintarTodos)
+    hooksecurefunc(AuctionatorGroupsViewItemMixin, "SetItemInfo", OnItemSet)
+    JA.OnConversionsChanged(RenderAll)
     local api = JA.Auctionator()
-    if api and api.RegisterForDBUpdate then pcall(api.RegisterForDBUpdate, NOMBRE, PintarTodos) end
+    if api and api.RegisterForDBUpdate then pcall(api.RegisterForDBUpdate, ADDON_NAME, RenderAll) end
 end)

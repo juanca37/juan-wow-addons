@@ -39,3 +39,5 @@ Los demás cambios en `main` no publican nada.
 ## Añadir un addon
 
 Crea una carpeta con un `.toc` que se llame igual, y pon `## Version: @version@` dentro. Al publicar se incluye solo.
+
+El código va en inglés: variables, funciones, comentarios y datos guardados. Los textos que se ven en el juego van en español.

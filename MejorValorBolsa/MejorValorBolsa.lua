@@ -1,38 +1,38 @@
--- Mejor Valor Bolsa
--- Suma, montón a montón, lo que más te da: el vendedor o la subasta con la
--- comisión ya restada (precios de Auctionator). Los ligados y los grises van a
--- precio de vendedor. Solo lee: no vende, no mueve y no borra nada.
+-- Mejor Valor Bolsa (best bag value)
+-- Adds up, stack by stack, whichever pays more: the vendor or the auction house
+-- after the cut (Auctionator prices). Soulbound and grey items use the vendor
+-- price. Read only: it never sells, moves or deletes anything.
 
 local JA = JuansAddons
-local ULTIMA_BOLSA = NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4
+local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4
 
-local botones = {}     -- [ventana] = botón con la cifra
-local valor = 0
-local faltanDatos = false
-local hayFabricados = false
-local mejorEnBruto = {} -- [itemID] = lo que pierdes por fabricar en vez de vender el material
-local pendiente = false
-local eventos = CreateFrame("Frame")
-local Actualizar
+local buttons = {} -- [window] = button with the value
+local value = 0
+local dataMissing = false
+local hasCrafted = false
+local betterRaw = {} -- [itemID] = what you lose by crafting instead of selling the material
+local pending = false
+local events = CreateFrame("Frame")
+local Refresh
 
 -- ----------------------------------------------------------------------------
--- CÁLCULO
+-- CALCULATION
 -- ----------------------------------------------------------------------------
 
-local function Calcular()
+local function Calculate()
     local total = 0
-    faltanDatos, hayFabricados = false, false
-    wipe(mejorEnBruto)
-    for bolsa = 0, ULTIMA_BOLSA do
-        for hueco = 1, C_Container.GetContainerNumSlots(bolsa) do
-            local info = C_Container.GetContainerItemInfo(bolsa, hueco)
+    dataMissing, hasCrafted = false, false
+    wipe(betterRaw)
+    for bag = 0, LAST_BAG do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
-                local mejor, bruto = JA.ValorMonton(info)
-                if mejor then total = total + mejor else faltanDatos = true end
-                if bruto then
-                    hayFabricados = true
-                    if bruto > mejor then
-                        mejorEnBruto[info.itemID] = (mejorEnBruto[info.itemID] or 0) + bruto - mejor
+                local best, raw = JA.StackValue(info)
+                if best then total = total + best else dataMissing = true end
+                if raw then
+                    hasCrafted = true
+                    if raw > best then
+                        betterRaw[info.itemID] = (betterRaw[info.itemID] or 0) + raw - best
                     end
                 end
             end
@@ -42,203 +42,203 @@ local function Calcular()
 end
 
 -- ----------------------------------------------------------------------------
--- AVENTURA: un clic en la cifra la empieza, otro la termina
--- MejorValorBolsaAventura = { inicio = bolsas + oro al empezar, segundos = tiempo jugado }
+-- ADVENTURE: one click on the value starts it, another one ends it
+-- MejorValorBolsaAventura = { start = bags + gold at the start, seconds = time played }
 -- ----------------------------------------------------------------------------
 
-local reloj -- GetTime() desde el que falta por sumar tiempo
+local clock -- GetTime() from which elapsed time still has to be added
 
-local function Aventura()
+local function Adventure()
     local a = MejorValorBolsaAventura
-    return type(a) == "table" and a.inicio and a or nil
+    return type(a) == "table" and a.start and a or nil
 end
 
-local function SumarTiempo()
-    local a = Aventura()
-    if a and reloj then
-        a.segundos = a.segundos + GetTime() - reloj
-        reloj = GetTime()
+local function AddElapsedTime()
+    local a = Adventure()
+    if a and clock then
+        a.seconds = a.seconds + GetTime() - clock
+        clock = GetTime()
     end
 end
 
-local function Ganado()
-    return valor + GetMoney() - Aventura().inicio
+local function Earned()
+    return value + GetMoney() - Adventure().start
 end
 
-local function ConSigno(cobre, formato)
-    local color = cobre < 0 and "|cffff6060-" or "|cff40ff40+"
-    return color .. "|r" .. formato(math.abs(cobre))
+local function SignedMoney(copper, formatter)
+    local color = copper < 0 and "|cffff6060-" or "|cff40ff40+"
+    return color .. "|r" .. formatter(math.abs(copper))
 end
 
-local function Entero(cobre)
-    return GetMoneyString(math.floor(cobre), true)
+local function FullMoney(copper)
+    return GetMoneyString(math.floor(copper), true)
 end
 
-local function Duracion(segundos)
-    local minutos = math.floor(segundos / 60)
-    if minutos < 60 then return minutos .. " min" end
-    return ("%d h %d min"):format(math.floor(minutos / 60), minutos % 60)
+local function FormatDuration(seconds)
+    local minutes = math.floor(seconds / 60)
+    if minutes < 60 then return minutes .. " min" end
+    return ("%d h %d min"):format(math.floor(minutes / 60), minutes % 60)
 end
 
--- Con menos de 5 minutos el oro por hora no dice nada.
-local function PorHora()
-    local segundos = Aventura().segundos
-    return segundos >= 300 and Ganado() * 3600 / segundos or nil
+-- Under 5 minutes the gold per hour is meaningless.
+local function PerHour()
+    local seconds = Adventure().seconds
+    return seconds >= 300 and Earned() * 3600 / seconds or nil
 end
 
-local function AlternarAventura()
-    Actualizar()
-    if faltanDatos then
+local function ToggleAdventure()
+    Refresh()
+    if dataMissing then
         print("Mejor Valor Bolsa: el juego aún está cargando tus objetos, prueba en unos segundos.")
         return
     end
-    if Aventura() then
-        SumarTiempo()
-        local ganado, hora = Ganado(), PorHora()
-        print(("Aventura terminada: %s en %s%s."):format(ConSigno(ganado, Entero),
-            Duracion(Aventura().segundos), hora and " (" .. ConSigno(hora, Entero) .. " por hora)" or ""))
+    if Adventure() then
+        AddElapsedTime()
+        local earned, hourly = Earned(), PerHour()
+        print(("Aventura terminada: %s en %s%s."):format(SignedMoney(earned, FullMoney),
+            FormatDuration(Adventure().seconds), hourly and " (" .. SignedMoney(hourly, FullMoney) .. " por hora)" or ""))
         MejorValorBolsaAventura = {}
     else
-        MejorValorBolsaAventura = { inicio = valor + GetMoney(), segundos = 0 }
-        reloj = GetTime()
+        MejorValorBolsaAventura = { start = value + GetMoney(), seconds = 0 }
+        clock = GetTime()
         print("¡Empieza la aventura! Haz clic otra vez en la cifra cuando termines.")
     end
-    Actualizar()
+    Refresh()
 end
 
 -- ----------------------------------------------------------------------------
--- TUS SUBASTAS
--- El juego solo las enseña con la subasta abierta: se guarda lo último visto.
--- MejorValorBolsaSubastas = { activas, vendidas (ya sin comisión), n, visto }
+-- YOUR AUCTIONS
+-- The game only shows them while the auction house is open: keep the last ones seen.
+-- MejorValorBolsaSubastas = { active, sold (already after the cut), n, seenAt }
 -- ----------------------------------------------------------------------------
 
-local VENDIDA = (Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold) or 1
-local COBRO_ESPERA = 5       -- segundos entre abrir la carta y que llegue el oro
-local subastaAbierta = false
-local consultaPendiente = false
-local cobroHasta = 0
-local oroAntes
+local SOLD = (Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold) or 1
+local MAIL_MONEY_DELAY = 5 -- seconds between opening the mail and the gold arriving
+local auctionHouseOpen = false
+local queryPending = false
+local mailMoneyUntil = 0
+local previousGold
 
-local function Subastas()
+local function Auctions()
     local s = MejorValorBolsaSubastas
-    return type(s) == "table" and s.visto and s or nil
+    return type(s) == "table" and s.seenAt and s or nil
 end
 
-local function LeerSubastas()
-    if not subastaAbierta then return end
-    local activas, vendidas, n = 0, 0, 0
+local function ReadAuctions()
+    if not auctionHouseOpen then return end
+    local active, sold, n = 0, 0, 0
     for i = 1, C_AuctionHouse.GetNumOwnedAuctions() do
         local info = C_AuctionHouse.GetOwnedAuctionInfo(i)
         if info then
-            if info.status == VENDIDA then
-                -- Lo vendido viene con lo que ha pagado el comprador por todo.
-                vendidas = vendidas + JA.SinComision(info.bidAmount or info.buyoutAmount or 0)
+            if info.status == SOLD then
+                -- Sold auctions come with the total the buyer paid.
+                sold = sold + JA.AfterCut(info.bidAmount or info.buyoutAmount or 0)
             else
-                -- Lo que sigue a la venta viene con el precio de una unidad.
-                local unidad = info.buyoutAmount or info.bidAmount or 0
-                activas, n = activas + JA.SinComision(unidad * (info.quantity or 1)), n + 1
+                -- Active auctions come with the price of a single unit.
+                local unit = info.buyoutAmount or info.bidAmount or 0
+                active, n = active + JA.AfterCut(unit * (info.quantity or 1)), n + 1
             end
         end
     end
-    MejorValorBolsaSubastas = { activas = activas, vendidas = vendidas, n = n, visto = GetServerTime() }
+    MejorValorBolsaSubastas = { active = active, sold = sold, n = n, seenAt = GetServerTime() }
 end
 
-local function ConsultarSubastas(intentos)
-    if not subastaAbierta then
-        consultaPendiente = false
+local function QueryAuctions(retries)
+    if not auctionHouseOpen then
+        queryPending = false
     elseif C_AuctionHouse.IsThrottledMessageSystemReady() then
-        consultaPendiente = false
+        queryPending = false
         C_AuctionHouse.QueryOwnedAuctions({})
-    elseif intentos > 0 then
-        C_Timer.After(1, function() ConsultarSubastas(intentos - 1) end)
+    elseif retries > 0 then
+        C_Timer.After(1, function() QueryAuctions(retries - 1) end)
     else
-        consultaPendiente = false
+        queryPending = false
     end
 end
 
--- Varias publicaciones seguidas hacen una sola consulta.
-local function PedirSubastas()
-    if not consultaPendiente then
-        consultaPendiente = true
-        C_Timer.After(1.5, function() ConsultarSubastas(15) end)
+-- Several listings in a row trigger a single query.
+local function RequestAuctions()
+    if not queryPending then
+        queryPending = true
+        C_Timer.After(1.5, function() QueryAuctions(15) end)
     end
 end
 
--- Al cobrar una venta en el buzón, ese oro deja de estar en la subasta.
-local function NotarCarta(indice)
-    if GetInboxInvoiceInfo(indice) == "seller" then
-        cobroHasta = GetTime() + COBRO_ESPERA
+-- Once a sale is collected from the mailbox, that gold is no longer in auctions.
+local function OnMailTaken(index)
+    if GetInboxInvoiceInfo(index) == "seller" then
+        mailMoneyUntil = GetTime() + MAIL_MONEY_DELAY
     end
 end
 
-local function CambioDeOro()
-    local oro = GetMoney()
-    local s = Subastas()
-    local entra = oro - (oroAntes or oro)
-    oroAntes = oro
-    if s and entra > 0 and GetTime() <= cobroHasta then
-        local deVendidas = math.min(entra, s.vendidas)
-        s.vendidas = s.vendidas - deVendidas
-        s.activas = math.max(s.activas - (entra - deVendidas), 0)
+local function OnMoneyChanged()
+    local gold = GetMoney()
+    local s = Auctions()
+    local gained = gold - (previousGold or gold)
+    previousGold = gold
+    if s and gained > 0 and GetTime() <= mailMoneyUntil then
+        local fromSold = math.min(gained, s.sold)
+        s.sold = s.sold - fromSold
+        s.active = math.max(s.active - (gained - fromSold), 0)
     end
 end
 
-local function Hace(momento)
-    local minutos = math.floor((GetServerTime() - momento) / 60)
-    if minutos < 1 then return "ahora mismo" end
-    if minutos < 60 then return "hace " .. minutos .. " min" end
-    if minutos < 1440 then return "hace " .. math.floor(minutos / 60) .. " h" end
-    return "hace " .. math.floor(minutos / 1440) .. " d"
+local function TimeAgo(timestamp)
+    local minutes = math.floor((GetServerTime() - timestamp) / 60)
+    if minutes < 1 then return "ahora mismo" end
+    if minutes < 60 then return "hace " .. minutes .. " min" end
+    if minutes < 1440 then return "hace " .. math.floor(minutes / 60) .. " h" end
+    return "hace " .. math.floor(minutes / 1440) .. " d"
 end
 
 -- ----------------------------------------------------------------------------
--- CIFRA EN LA BOLSA
+-- VALUE IN THE BAG WINDOW
 -- ----------------------------------------------------------------------------
 
--- A partir de 1 de oro el cobre sobra.
-local function Corto(cobre)
-    if cobre >= 10000 then cobre = cobre - cobre % 100 end
-    return GetMoneyString(cobre, true)
+-- From 1 gold up, copper is just noise.
+local function ShortMoney(copper)
+    if copper >= 10000 then copper = copper - copper % 100 end
+    return GetMoneyString(copper, true)
 end
 
-local function AlEntrar(self)
+local function OnEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
     GameTooltip:AddLine("Lo que vale lo que llevas")
-    GameTooltip:AddDoubleLine("Bolsas", Entero(valor), 1, 0.82, 0, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Oro", Entero(GetMoney()), 1, 0.82, 0, 1, 1, 1)
-    local s = Subastas()
+    GameTooltip:AddDoubleLine("Bolsas", FullMoney(value), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Oro", FullMoney(GetMoney()), 1, 0.82, 0, 1, 1, 1)
+    local s = Auctions()
     if s then
-        GameTooltip:AddDoubleLine(("En subasta (%d)"):format(s.n), Entero(s.activas), 1, 0.82, 0, 1, 1, 1)
-        if s.vendidas > 0 then
-            GameTooltip:AddDoubleLine("Vendido, por cobrar", Entero(s.vendidas), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine(("En subasta (%d)"):format(s.n), FullMoney(s.active), 1, 0.82, 0, 1, 1, 1)
+        if s.sold > 0 then
+            GameTooltip:AddDoubleLine("Vendido, por cobrar", FullMoney(s.sold), 1, 0.82, 0, 1, 1, 1)
         end
-        GameTooltip:AddDoubleLine(s.activas > 0 and "Total (si se vende todo)" or "Total", Entero(valor + GetMoney() + s.activas + s.vendidas), 0.25, 1, 0.25, 0.25, 1, 0.25)
-        GameTooltip:AddLine("Subastas vistas " .. Hace(s.visto), 0.7, 0.7, 0.7)
+        GameTooltip:AddDoubleLine(s.active > 0 and "Total (si se vende todo)" or "Total", FullMoney(value + GetMoney() + s.active + s.sold), 0.25, 1, 0.25, 0.25, 1, 0.25)
+        GameTooltip:AddLine("Subastas vistas " .. TimeAgo(s.seenAt), 0.7, 0.7, 0.7)
     else
-        GameTooltip:AddDoubleLine("Total", Entero(valor + GetMoney()), 0.25, 1, 0.25, 0.25, 1, 0.25)
+        GameTooltip:AddDoubleLine("Total", FullMoney(value + GetMoney()), 0.25, 1, 0.25, 0.25, 1, 0.25)
         GameTooltip:AddLine("Abre la subasta para contar lo que tienes puesto", 0.7, 0.7, 0.7)
     end
-    if hayFabricados then
+    if hasCrafted then
         GameTooltip:AddLine("Los materiales cuentan ya fabricados", 0.7, 0.7, 0.7)
     end
-    if next(mejorEnBruto) then
+    if next(betterRaw) then
         GameTooltip:AddLine("Ahora mismo se venden mejor sin fabricar:", 1, 0.5, 0.25)
-        for itemID, diferencia in pairs(mejorEnBruto) do
-            GameTooltip:AddDoubleLine("  " .. (C_Item.GetItemNameByID(itemID) or "?"), "+" .. Entero(diferencia), 1, 0.5, 0.25, 1, 1, 1)
+        for itemID, difference in pairs(betterRaw) do
+            GameTooltip:AddDoubleLine("  " .. (C_Item.GetItemNameByID(itemID) or "?"), "+" .. FullMoney(difference), 1, 0.5, 0.25, 1, 1, 1)
         end
     end
     if not JA.Auctionator() then
         GameTooltip:AddLine("Sin Auctionator: solo precios de vendedor", 1, 0.4, 0.4)
     end
     GameTooltip:AddLine(" ")
-    if Aventura() then
-        SumarTiempo()
-        local hora = PorHora()
+    if Adventure() then
+        AddElapsedTime()
+        local hourly = PerHour()
         GameTooltip:AddLine("Aventura en curso")
-        GameTooltip:AddDoubleLine("Ganado", ConSigno(Ganado(), Entero), 1, 0.82, 0, 1, 1, 1)
-        GameTooltip:AddDoubleLine("Tiempo", Duracion(Aventura().segundos), 1, 0.82, 0, 1, 1, 1)
-        if hora then
-            GameTooltip:AddDoubleLine("Por hora", ConSigno(hora, Entero), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Ganado", SignedMoney(Earned(), FullMoney), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Tiempo", FormatDuration(Adventure().seconds), 1, 0.82, 0, 1, 1, 1)
+        if hourly then
+            GameTooltip:AddDoubleLine("Por hora", SignedMoney(hourly, FullMoney), 1, 0.82, 0, 1, 1, 1)
         end
         GameTooltip:AddLine("Clic: terminar la aventura", 0.5, 0.8, 1)
     else
@@ -248,124 +248,129 @@ local function AlEntrar(self)
     GameTooltip:Show()
 end
 
-local function CrearBoton(nombre, padre)
-    local boton = CreateFrame("Button", nombre, padre)
-    boton:SetSize(80, 14)
-    boton.texto = boton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    boton.texto:SetPoint("LEFT")
-    boton:SetScript("OnEnter", AlEntrar)
-    boton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    boton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    boton:SetScript("OnClick", function(self, tecla)
-        if tecla == "RightButton" then
-            JA.AbrirOpciones()
+local function CreateButton(name, parent)
+    local button = CreateFrame("Button", name, parent)
+    button:SetSize(80, 14)
+    button.text = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    button.text:SetPoint("LEFT")
+    button:SetScript("OnEnter", OnEnter)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:SetScript("OnClick", function(self, mouseButton)
+        if mouseButton == "RightButton" then
+            JA.OpenOptions()
             return
         end
-        AlternarAventura()
-        AlEntrar(self)
+        ToggleAdventure()
+        OnEnter(self)
     end)
-    return boton
+    return button
 end
 
-local function BuscarBolsas()
-    -- El botón de Menos Valor va a la izquierda de la cifra.
-    local margen = C_AddOns.IsAddOnLoaded("MenosValor") and 25 or 8
-    for _, bolsa in ipairs(JA.VentanasBolsa()) do
-        if not botones[bolsa.ventana] then
-            local boton = CrearBoton(nil, bolsa.ventana)
-            boton:SetPoint("LEFT", bolsa.dinero, "LEFT", margen, 0)
-            boton:SetFrameLevel(bolsa.dinero:GetFrameLevel() + 1)
-            botones[bolsa.ventana] = boton
+local function AttachToBags()
+    -- The Menos Valor button sits to the left of the value.
+    local margin = C_AddOns.IsAddOnLoaded("MenosValor") and 25 or 8
+    for _, bag in ipairs(JA.BagWindows()) do
+        if not buttons[bag.window] then
+            local button = CreateButton(nil, bag.window)
+            button:SetPoint("LEFT", bag.money, "LEFT", margin, 0)
+            button:SetFrameLevel(bag.money:GetFrameLevel() + 1)
+            buttons[bag.window] = button
         end
     end
-    -- Sin las bolsas de Blizzard: cifra suelta que se mueve arrastrándola.
-    if next(botones) == nil then
-        local boton = CrearBoton("MejorValorBolsaSuelto", UIParent)
-        boton:SetPoint("CENTER", UIParent, "CENTER", 0, -190)
-        boton:SetMovable(true)
-        boton:SetClampedToScreen(true)
-        boton:RegisterForDrag("LeftButton")
-        boton:SetScript("OnDragStart", boton.StartMoving)
-        boton:SetScript("OnDragStop", boton.StopMovingOrSizing)
-        botones[UIParent] = boton
+    -- Without Blizzard's bags: a floating value that can be dragged.
+    if next(buttons) == nil then
+        local button = CreateButton("MejorValorBolsaFloating", UIParent)
+        button:SetPoint("CENTER", UIParent, "CENTER", 0, -190)
+        button:SetMovable(true)
+        button:SetClampedToScreen(true)
+        button:RegisterForDrag("LeftButton")
+        button:SetScript("OnDragStart", button.StartMoving)
+        button:SetScript("OnDragStop", button.StopMovingOrSizing)
+        buttons[UIParent] = button
     end
 end
 
-function Actualizar()
-    pendiente = false
-    valor = Calcular()
-    local texto = "|cffffd100Vale:|r " .. Corto(valor)
-    if Aventura() then
-        texto = texto .. "  " .. ConSigno(Ganado(), Corto)
+function Refresh()
+    pending = false
+    value = Calculate()
+    local text = "|cffffd100Vale:|r " .. ShortMoney(value)
+    if Adventure() then
+        text = text .. "  " .. SignedMoney(Earned(), ShortMoney)
     end
-    for _, boton in pairs(botones) do
-        boton.texto:SetText(texto)
-        boton:SetWidth(math.max(boton.texto:GetStringWidth(), 20))
+    for _, button in pairs(buttons) do
+        button.text:SetText(text)
+        button:SetWidth(math.max(button.text:GetStringWidth(), 20))
     end
 end
 
--- Varios avisos seguidos (saquear, vender) hacen un solo cálculo.
-local function Pedir()
-    if not pendiente then
-        pendiente = true
-        C_Timer.After(0.2, Actualizar)
+-- Several events in a row (looting, selling) trigger a single calculation.
+local function RequestRefresh()
+    if not pending then
+        pending = true
+        C_Timer.After(0.2, Refresh)
     end
 end
 
 -- ----------------------------------------------------------------------------
--- ARRANQUE
+-- STARTUP
 -- ----------------------------------------------------------------------------
 
-local function Iniciar()
+local function Initialize()
     MejorValorBolsaAventura = MejorValorBolsaAventura or {}
-    reloj = GetTime()
-    BuscarBolsas()
-    -- Cambiar una conversión cambia la cifra, pero no es dinero ganado.
-    JA.AlCambiarConversiones(function()
-        local antes = valor
-        Actualizar()
-        if Aventura() then Aventura().inicio = Aventura().inicio + valor - antes end
+    -- Data saved up to 3.6.0.
+    JA.RenameKeys(MejorValorBolsaAventura, { inicio = "start", segundos = "seconds" })
+    if type(MejorValorBolsaSubastas) == "table" then
+        JA.RenameKeys(MejorValorBolsaSubastas, { activas = "active", vendidas = "sold", visto = "seenAt" })
+    end
+    clock = GetTime()
+    AttachToBags()
+    -- Changing a conversion changes the value, but that is not money earned.
+    JA.OnConversionsChanged(function()
+        local before = value
+        Refresh()
+        if Adventure() then Adventure().start = Adventure().start + value - before end
     end)
     local api = JA.Auctionator()
     if api and api.RegisterForDBUpdate then
-        pcall(api.RegisterForDBUpdate, "MejorValorBolsa", Pedir) -- tras escanear la subasta
+        pcall(api.RegisterForDBUpdate, "MejorValorBolsa", RequestRefresh) -- after an auction house scan
     end
-    eventos:RegisterEvent("PLAYER_ENTERING_WORLD")
-    eventos:RegisterEvent("BAG_UPDATE_DELAYED")
-    eventos:RegisterEvent("PLAYER_MONEY")
-    eventos:RegisterEvent("PLAYER_LOGOUT")
-    eventos:RegisterEvent("AUCTION_HOUSE_SHOW")
-    eventos:RegisterEvent("AUCTION_HOUSE_CLOSED")
-    eventos:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED")
-    eventos:RegisterEvent("AUCTION_CANCELED")
-    eventos:RegisterEvent("OWNED_AUCTIONS_UPDATED")
-    oroAntes = GetMoney()
-    for _, nombre in ipairs({ "TakeInboxMoney", "AutoLootMailItem" }) do
-        if type(_G[nombre]) == "function" then hooksecurefunc(nombre, NotarCarta) end
+    events:RegisterEvent("PLAYER_ENTERING_WORLD")
+    events:RegisterEvent("BAG_UPDATE_DELAYED")
+    events:RegisterEvent("PLAYER_MONEY")
+    events:RegisterEvent("PLAYER_LOGOUT")
+    events:RegisterEvent("AUCTION_HOUSE_SHOW")
+    events:RegisterEvent("AUCTION_HOUSE_CLOSED")
+    events:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED")
+    events:RegisterEvent("AUCTION_CANCELED")
+    events:RegisterEvent("OWNED_AUCTIONS_UPDATED")
+    previousGold = GetMoney()
+    for _, name in ipairs({ "TakeInboxMoney", "AutoLootMailItem" }) do
+        if type(_G[name]) == "function" then hooksecurefunc(name, OnMailTaken) end
     end
-    eventos:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-    Pedir()
+    events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    RequestRefresh()
 end
 
-eventos:RegisterEvent("PLAYER_LOGIN")
-eventos:SetScript("OnEvent", function(_, evento)
-    if evento == "PLAYER_LOGIN" then
-        Iniciar()
-    elseif evento == "PLAYER_LOGOUT" then
-        SumarTiempo()
-    elseif evento == "AUCTION_HOUSE_SHOW" then
-        subastaAbierta = true
-        PedirSubastas()
-    elseif evento == "AUCTION_HOUSE_CLOSED" then
-        subastaAbierta = false
-    elseif evento == "AUCTION_HOUSE_AUCTION_CREATED" or evento == "AUCTION_CANCELED" then
-        PedirSubastas()
-    elseif evento == "OWNED_AUCTIONS_UPDATED" then
-        LeerSubastas()
-    elseif evento == "PLAYER_MONEY" then
-        CambioDeOro()
-        Pedir()
-    elseif evento ~= "GET_ITEM_INFO_RECEIVED" or faltanDatos then
-        Pedir()
+events:RegisterEvent("PLAYER_LOGIN")
+events:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGIN" then
+        Initialize()
+    elseif event == "PLAYER_LOGOUT" then
+        AddElapsedTime()
+    elseif event == "AUCTION_HOUSE_SHOW" then
+        auctionHouseOpen = true
+        RequestAuctions()
+    elseif event == "AUCTION_HOUSE_CLOSED" then
+        auctionHouseOpen = false
+    elseif event == "AUCTION_HOUSE_AUCTION_CREATED" or event == "AUCTION_CANCELED" then
+        RequestAuctions()
+    elseif event == "OWNED_AUCTIONS_UPDATED" then
+        ReadAuctions()
+    elseif event == "PLAYER_MONEY" then
+        OnMoneyChanged()
+        RequestRefresh()
+    elseif event ~= "GET_ITEM_INFO_RECEIVED" or dataMissing then
+        RequestRefresh()
     end
 end)

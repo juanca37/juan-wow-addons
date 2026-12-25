@@ -1,7 +1,7 @@
-name: Publicar versión
+name: Publish release
 
-# Al cambiar el archivo VERSION en main se crean solos el tag y la versión.
-# "Run workflow" en la pestaña Actions sirve para reintentarlo.
+# Changing the VERSION file on main creates the tag and the release.
+# "Run workflow" in the Actions tab retries it.
 on:
   push:
     branches: [main]
@@ -11,32 +11,32 @@ on:
 permissions:
   contents: write
 
-concurrency: publicar
+concurrency: publish
 
 jobs:
-  publicar:
+  publish:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Leer la versión
+      - name: Read the version
         run: |
           version="v$(tr -d '[:space:]' < VERSION)"
           if ! [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::VERSION tiene que ser como 3.2.0"
+            echo "::error::VERSION must look like 3.2.0"
             exit 1
           fi
           if gh release view "$version" >/dev/null 2>&1; then
-            echo "::error::La versión $version ya está publicada"
+            echo "::error::Version $version is already published"
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
-      - name: Comprobar que el código Lua es válido
+      - name: Check the Lua syntax
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
           find . -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
-      - name: Empaquetar
-        run: scripts/empaquetar.sh "$VERSION"
-      - name: Publicar
+      - name: Package
+        run: scripts/package.sh "$VERSION"
+      - name: Publish
         run: gh release create "$VERSION" dist/*.zip dist/release.json --target "$GITHUB_SHA" --title "$VERSION" --generate-notes

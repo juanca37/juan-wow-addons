@@ -8,5 +8,5 @@
 ## SavedVariables: JuansAddonsDB
 
 JuansAddons.lua
-Conversiones.lua
-Opciones.lua
+Conversions.lua
+Options.lua

@@ -1,98 +1,98 @@
--- Mover Todo
--- Mayús + clic derecho en un objeto hace clic derecho en todos sus montones:
--- con el vendedor abierto los vende, con el banco los guarda o los saca, y con
--- el correo los adjunta a la carta. Sin ninguna de esas ventanas no hace nada.
+-- Mover Todo (move all)
+-- Shift + right click on an item right-clicks every stack of it: with the vendor
+-- open it sells them, with the bank it deposits or withdraws them, and with the
+-- mailbox it attaches them. Without any of those windows it does nothing.
 
 local JA = JuansAddons
 
-local TIPO = Enum.PlayerInteractionType
-local RECOMPRA = 12 -- montones que guarda la pestaña de recompra del vendedor
+local INTERACTION = Enum.PlayerInteractionType
+local BUYBACK_SLOTS = 12 -- stacks kept in the vendor's buyback tab
 
-local abierta -- con qué ventana estás: uno de los TIPO, o nil
+local openInteraction -- which window is open: one of INTERACTION, or nil
 
--- Bolsas que van juntas: las tuyas, el banco del personaje y el de la cuenta.
-local function Grupo(bolsa)
-    local grupos = { {}, {}, {} }
-    for i = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4 do table.insert(grupos[1], i) end
-    for nombre, id in pairs(Enum.BagIndex) do
-        if nombre:find("^CharacterBankTab_") then table.insert(grupos[2], id) end
-        if nombre:find("^AccountBankTab_") then table.insert(grupos[3], id) end
+-- Bags that go together: yours, the character bank and the account bank.
+local function BagGroup(bag)
+    local groups = { {}, {}, {} }
+    for i = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4 do table.insert(groups[1], i) end
+    for name, id in pairs(Enum.BagIndex) do
+        if name:find("^CharacterBankTab_") then table.insert(groups[2], id) end
+        if name:find("^AccountBankTab_") then table.insert(groups[3], id) end
     end
-    for i, grupo in ipairs(grupos) do
-        if tContains(grupo, bolsa) then
-            table.sort(grupo)
-            return grupo, i == 1
+    for i, group in ipairs(groups) do
+        if tContains(group, bag) then
+            table.sort(group)
+            return group, i == 1
         end
     end
 end
 
--- Devuelve si se puede mover y, para el banco, a cuál.
-local function Destino(desdeBolsas)
-    if abierta == TIPO.Merchant then
-        return desdeBolsas
-    elseif abierta == TIPO.MailInfo then
-        return desdeBolsas and SendMailFrame and SendMailFrame:IsVisible()
-    elseif abierta == TIPO.Banker then
-        local activo = BankFrame and BankFrame.GetActiveBankType and BankFrame:GetActiveBankType()
-        return true, desdeBolsas and activo or nil
-    elseif abierta == TIPO.AccountBanker then
-        return true, desdeBolsas and Enum.BankType.Account or nil
-    elseif abierta == TIPO.CharacterBanker then
+-- Returns whether it can be moved and, for the bank, to which one.
+local function Destination(fromBags)
+    if openInteraction == INTERACTION.Merchant then
+        return fromBags
+    elseif openInteraction == INTERACTION.MailInfo then
+        return fromBags and SendMailFrame and SendMailFrame:IsVisible()
+    elseif openInteraction == INTERACTION.Banker then
+        local activeBank = BankFrame and BankFrame.GetActiveBankType and BankFrame:GetActiveBankType()
+        return true, fromBags and activeBank or nil
+    elseif openInteraction == INTERACTION.AccountBanker then
+        return true, fromBags and Enum.BankType.Account or nil
+    elseif openInteraction == INTERACTION.CharacterBanker then
         return true
     end
     return false
 end
 
-local function MoverTodos(bolsa, hueco)
-    local elegido = C_Container.GetContainerItemInfo(bolsa, hueco)
-    local grupo, desdeBolsas = Grupo(bolsa)
-    if not elegido or not grupo then return end
-    local puede, banco = Destino(desdeBolsas)
-    if not puede then return end
+local function MoveAll(bag, slot)
+    local picked = C_Container.GetContainerItemInfo(bag, slot)
+    local group, fromBags = BagGroup(bag)
+    if not picked or not group then return end
+    local canMove, bank = Destination(fromBags)
+    if not canMove then return end
 
-    local vender = abierta == TIPO.Merchant
-    if vender and elegido.hasNoValue then return end
+    local selling = openInteraction == INTERACTION.Merchant
+    if selling and picked.hasNoValue then return end
 
-    local montones, unidades = 0, 0
-    for _, b in ipairs(grupo) do
+    local stacks, units = 0, 0
+    for _, b in ipairs(group) do
         for h = 1, C_Container.GetContainerNumSlots(b) do
             local info = C_Container.GetContainerItemInfo(b, h)
-            if info and info.itemID == elegido.itemID and not info.isLocked then
-                C_Container.UseContainerItem(b, h, nil, banco)
-                montones, unidades = montones + 1, unidades + (info.stackCount or 1)
+            if info and info.itemID == picked.itemID and not info.isLocked then
+                C_Container.UseContainerItem(b, h, nil, bank)
+                stacks, units = stacks + 1, units + (info.stackCount or 1)
             end
         end
     end
 
-    if vender and montones > 0 then
-        local precio = select(11, C_Item.GetItemInfo(elegido.itemID)) or 0
-        JA.Mensaje(("vendido %s x%d por %s"):format(elegido.hyperlink, unidades, JA.Dinero(precio * unidades)))
-        if montones > RECOMPRA then
-            JA.Mensaje(("son %d montones y solo puedes recomprar los últimos %d"):format(montones, RECOMPRA))
+    if selling and stacks > 0 then
+        local price = select(11, C_Item.GetItemInfo(picked.itemID)) or 0
+        JA.Print(("vendido %s x%d por %s"):format(picked.hyperlink, units, JA.FormatMoney(price * units)))
+        if stacks > BUYBACK_SLOTS then
+            JA.Print(("son %d montones y solo puedes recomprar los últimos %d"):format(stacks, BUYBACK_SLOTS))
         end
     end
-    -- Mayús + clic también abre la ventana de separar montones: aquí sobra.
+    -- Shift + click also opens the split stack window: not wanted here.
     C_Timer.After(0, function()
         if StackSplitFrame then StackSplitFrame:Hide() end
     end)
 end
 
-local eventos = CreateFrame("Frame")
-eventos:RegisterEvent("PLAYER_LOGIN")
-eventos:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
-eventos:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
-eventos:SetScript("OnEvent", function(_, evento, tipo)
-    if evento == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
-        abierta = tipo
-    elseif evento == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
-        if tipo == abierta then abierta = nil end
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+events:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+events:SetScript("OnEvent", function(_, event, interaction)
+    if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
+        openInteraction = interaction
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        if interaction == openInteraction then openInteraction = nil end
     elseif C_AddOns.IsAddOnLoaded("MoveEmAll") then
-        JA.Mensaje("tienes Move 'em All, que hace lo mismo que Mover Todo. Quita uno de los dos; mientras, Mover Todo no actúa.")
+        JA.Print("tienes Move 'em All, que hace lo mismo que Mover Todo. Quita uno de los dos; mientras, Mover Todo no actúa.")
     else
-        hooksecurefunc("HandleModifiedItemClick", function(_, sitio)
+        hooksecurefunc("HandleModifiedItemClick", function(_, itemButton)
             if IsShiftKeyDown() and GetMouseButtonClicked() == "RightButton"
-                and sitio and sitio.IsBagAndSlot and sitio:IsBagAndSlot() then
-                MoverTodos(sitio:GetBagAndSlot())
+                and itemButton and itemButton.IsBagAndSlot and itemButton:IsBagAndSlot() then
+                MoveAll(itemButton:GetBagAndSlot())
             end
         end)
     end

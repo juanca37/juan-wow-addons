@@ -1,128 +1,143 @@
--- Juan's Addons: pieza común.
--- Aquí vive el cálculo del valor, para que todos los addons den la misma cifra.
+-- Juan's Addons: shared code.
+-- The value calculation lives here so that every addon gives the same number.
 
-local NOMBRE = ...
+local ADDON_NAME = ...
 
 JuansAddons = {}
 local JA = JuansAddons
 
-JA.COMISION = 0.05 -- comisión de la casa de subastas sobre el precio de venta
+JA.AUCTION_CUT = 0.05 -- auction house cut taken from the sale price
 
-local GRIS = 0
-local VENTANAS = { "ContainerFrameCombinedBags", "ContainerFrame1" }
-local OTRAS_BOLSAS = { "Baganator", "Bagnon", "BetterBags", "AdiBags", "ArkInventory", "VoidBags" }
+local POOR_QUALITY = 0
+local BAG_FRAMES = { "ContainerFrameCombinedBags", "ContainerFrame1" }
+local ADDONS = {
+    "MejorValorBolsa", "MenosValor", "MoverTodo", "CorreoConHueco", "CalculadoraCompra", "DondeVender",
+    "HistorialMateriales",
+}
+local OTHER_BAG_ADDONS = { "Baganator", "Bagnon", "BetterBags", "AdiBags", "ArkInventory", "VoidBags" }
 
-function JA.Mensaje(texto)
-    print("|cffffd100Juan's Addons:|r " .. texto)
+function JA.Print(text)
+    print("|cffffd100Juan's Addons:|r " .. text)
 end
 
-function JA.Dinero(cobre)
-    return GetMoneyString(math.floor(cobre), true)
+function JA.FormatMoney(copper)
+    return GetMoneyString(math.floor(copper), true)
+end
+
+-- Renames keys of a saved table: { [old] = new }. Data saved up to 3.6.0 used
+-- Spanish keys.
+function JA.RenameKeys(tbl, names)
+    for old, new in pairs(names) do
+        if tbl[old] ~= nil then
+            if tbl[new] == nil then tbl[new] = tbl[old] end
+            tbl[old] = nil
+        end
+    end
 end
 
 -- ----------------------------------------------------------------------------
--- VALOR
+-- VALUE
 -- ----------------------------------------------------------------------------
 
--- La API de Auctionator, o nil si no está instalado.
+-- Auctionator's API, or nil if it is not installed.
 function JA.Auctionator()
     return Auctionator and Auctionator.API and Auctionator.API.v1
 end
 
--- Precio por unidad en Auctionator, o 0 si no lo tiene.
-function JA.PrecioSubasta(link, itemID)
+-- Unit price in Auctionator, or 0 if it has none.
+function JA.AuctionPrice(link, itemID)
     local api = JA.Auctionator()
     if not api then return 0 end
-    local ok, precio
+    local ok, price
     if link and not (issecretvalue and issecretvalue(link)) then
-        ok, precio = pcall(api.GetAuctionPriceByItemLink, NOMBRE, link)
+        ok, price = pcall(api.GetAuctionPriceByItemLink, ADDON_NAME, link)
     else
-        ok, precio = pcall(api.GetAuctionPriceByItemID, NOMBRE, itemID)
+        ok, price = pcall(api.GetAuctionPriceByItemID, ADDON_NAME, itemID)
     end
-    return ok and type(precio) == "number" and precio or 0
+    return ok and type(price) == "number" and price or 0
 end
 
-function JA.SinComision(bruto)
-    return bruto - math.ceil(bruto * JA.COMISION)
+function JA.AfterCut(gross)
+    return gross - math.ceil(gross * JA.AUCTION_CUT)
 end
 
--- Lo que más te dan por una unidad: el vendedor o la subasta sin la comisión.
--- El segundo valor dice si Auctionator tiene precio. nil si el juego aún no ha
--- cargado el objeto.
-function JA.ValorUnidad(itemID, link)
-    local vendedor = select(11, C_Item.GetItemInfo(itemID))
-    if not vendedor then
+-- The most you can get for one unit: the vendor or the auction after the cut.
+-- The second value tells whether Auctionator has a price. nil if the game has not
+-- loaded the item yet.
+function JA.UnitValue(itemID, link)
+    local vendor = select(11, C_Item.GetItemInfo(itemID))
+    if not vendor then
         C_Item.RequestLoadItemDataByID(itemID)
         return nil
     end
-    local subasta = JA.PrecioSubasta(link, itemID)
-    return math.max(vendedor, subasta * (1 - JA.COMISION)), subasta > 0
+    local auction = JA.AuctionPrice(link, itemID)
+    return math.max(vendor, auction * (1 - JA.AUCTION_CUT)), auction > 0
 end
 
-local function ValorEnBruto(info)
-    local cantidad = info.stackCount or 1
-    local vendedor = select(11, C_Item.GetItemInfo(info.itemID))
-    if not vendedor then
+local function RawValue(info)
+    local quantity = info.stackCount or 1
+    local vendor = select(11, C_Item.GetItemInfo(info.itemID))
+    if not vendor then
         C_Item.RequestLoadItemDataByID(info.itemID)
         return nil
     end
-    local mejor = vendedor * cantidad
-    if not info.isBound and info.quality ~= GRIS then
-        mejor = math.max(mejor, JA.SinComision(JA.PrecioSubasta(info.hyperlink, info.itemID) * cantidad))
+    local best = vendor * quantity
+    if not info.isBound and info.quality ~= POOR_QUALITY then
+        best = math.max(best, JA.AfterCut(JA.AuctionPrice(info.hyperlink, info.itemID) * quantity))
     end
-    return mejor
+    return best
 end
 
--- Valor de un montón. Los ligados y los grises van a precio de vendedor, y los
--- materiales con conversión (Conversiones.lua) valen lo que se fabrica con ellos.
--- El segundo valor, solo si hay conversión, es lo que valdría en bruto.
--- Devuelve nil si el juego aún no ha cargado algún objeto.
-function JA.ValorMonton(info)
-    local bruto = ValorEnBruto(info)
-    if not bruto then return nil end
+-- Value of a stack. Soulbound and grey items use the vendor price, and materials
+-- with a conversion (Conversions.lua) are worth what is crafted with them.
+-- The second value, only with a conversion, is what it would be worth raw.
+-- Returns nil if the game has not loaded some item yet.
+function JA.StackValue(info)
+    local raw = RawValue(info)
+    if not raw then return nil end
     local conversion = not info.isBound and JA.Conversion(info.itemID)
-    if not conversion then return bruto end
+    if not conversion then return raw end
 
-    local unidad, conPrecio = JA.ValorUnidad(conversion.resultado)
-    if not unidad then return nil end
-    local fabricado = unidad * (info.stackCount or 1) * conversion.saca / conversion.gasta
-    -- Sin precio de subasta del resultado no se puede comparar: vale lo que más.
-    if not conPrecio and fabricado < bruto then return bruto end
-    return fabricado, bruto
+    local unit, hasPrice = JA.UnitValue(conversion.result)
+    if not unit then return nil end
+    local crafted = unit * (info.stackCount or 1) * conversion.makes / conversion.uses
+    -- Without an auction price for the result there is no comparison: use the higher.
+    if not hasPrice and crafted < raw then return raw end
+    return crafted, raw
 end
 
 -- ----------------------------------------------------------------------------
--- VENTANA DE BOLSAS
+-- BAG WINDOWS
 -- ----------------------------------------------------------------------------
 
--- Ventanas de bolsas de Blizzard y la franja del dinero de cada una:
--- { { ventana = marco, dinero = marco }, ... }. Vacía si usas otro addon de bolsas.
-function JA.VentanasBolsa()
-    local lista = {}
-    for _, nombre in ipairs(OTRAS_BOLSAS) do
-        if C_AddOns.IsAddOnLoaded(nombre) then return lista end
+-- Blizzard's bag windows and the money strip of each one:
+-- { { window = frame, money = frame }, ... }. Empty if another bag addon is used.
+function JA.BagWindows()
+    local list = {}
+    for _, name in ipairs(OTHER_BAG_ADDONS) do
+        if C_AddOns.IsAddOnLoaded(name) then return list end
     end
-    for _, nombre in ipairs(VENTANAS) do
-        local ventana = _G[nombre]
-        local dinero = ventana and (_G[nombre .. "MoneyFrame"] or ventana.MoneyFrame)
-        if dinero then lista[#lista + 1] = { ventana = ventana, dinero = dinero } end
+    for _, name in ipairs(BAG_FRAMES) do
+        local window = _G[name]
+        local money = window and (_G[name .. "MoneyFrame"] or window.MoneyFrame)
+        if money then list[#list + 1] = { window = window, money = money } end
     end
-    return lista
+    return list
 end
 
 -- ----------------------------------------------------------------------------
--- VERSIÓN: un mensaje al entrar, para saber qué está cargado
+-- VERSION: a login message that shows what is loaded
 -- ----------------------------------------------------------------------------
 
-local eventos = CreateFrame("Frame")
-eventos:RegisterEvent("PLAYER_LOGIN")
-eventos:SetScript("OnEvent", function()
-    local version = C_AddOns.GetAddOnMetadata(NOMBRE, "Version") or "?"
-    local cargados = {}
-    for _, addon in ipairs({ "MejorValorBolsa", "MenosValor", "MoverTodo", "CorreoConHueco", "CalculadoraCompra", "DondeVender", "HistorialMateriales" }) do
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_LOGIN")
+events:SetScript("OnEvent", function()
+    local version = C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version") or "?"
+    local loaded = {}
+    for _, addon in ipairs(ADDONS) do
         if C_AddOns.IsAddOnLoaded(addon) then
-            cargados[#cargados + 1] = C_AddOns.GetAddOnMetadata(addon, "Title")
+            loaded[#loaded + 1] = C_AddOns.GetAddOnMetadata(addon, "Title")
         end
     end
-    JA.Mensaje(version .. (#cargados > 0 and " (" .. table.concat(cargados, ", ") .. ")" or ""))
+    JA.Print(version .. (#loaded > 0 and " (" .. table.concat(loaded, ", ") .. ")" or ""))
 end)

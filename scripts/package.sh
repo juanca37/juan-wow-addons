@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Crea en dist/ el zip con todos los addons y el release.json que lee WowUp.
-# Uso: scripts/empaquetar.sh v3.1.0
+# Builds dist/ with the zip of every addon and the release.json read by WowUp.
+# Usage: scripts/package.sh v3.1.0
 set -euo pipefail
 
-version="${1:?Falta la versión, por ejemplo v3.1.0}"
+version="${1:?Missing version, for example v3.1.0}"
 cd "$(dirname "$0")/.."
 zip_name="juan-wow-addons-${version}-forever.zip"
 
 rm -rf dist
 mkdir -p dist/tmp
 
-# Un addon es cualquier carpeta que tenga dentro un .toc con su mismo nombre.
+# An addon is any folder containing a .toc with the same name.
 for toc in */*.toc; do
   addon="$(dirname "$toc")"
   [ "$addon" = "$(basename "$toc" .toc)" ] || continue

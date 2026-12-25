@@ -7,6 +7,6 @@
 ## Dependencies: JuansAddons
 ## SavedVariables: HistorialMaterialesDB
 
-Cuentas.lua
-Registro.lua
-Ventana.lua
+Ledger.lua
+Tracker.lua
+Window.lua
