@@ -9,6 +9,7 @@
 
 JuansAddons.lua
 Conversions.lua
+AfkBatch.lua
 Window.lua
 RecipesTab.lua
 Features.lua

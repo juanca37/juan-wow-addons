@@ -5,7 +5,7 @@
 -- material, the one that pays the most counts.
 --
 -- JuansAddonsDB = {
---   known   = { [result] = { makes = 2, reagents = { [material] = 1, ... } } },
+--   known   = { [result] = { makes = 2, reagents = { [material] = 1, ... }, spell = id } },
 --   enabled = { [result] = true or false },
 --   vendorPrices = { [itemID] = unit price of what vendors always have in stock },
 -- }
@@ -13,20 +13,20 @@
 local JA = JuansAddons
 
 -- Recipes that are there from the start.
-local function Smelt(ore)
-    return { makes = 1, reagents = { [ore] = 1 }, enabled = true }
+local function Smelt(ore, spell)
+    return { makes = 1, reagents = { [ore] = 1 }, spell = spell, enabled = true }
 end
 local BUILT_IN = {
-    [2840] = Smelt(2770),   -- copper
-    [3576] = Smelt(2771),   -- tin
-    [2842] = Smelt(2775),   -- silver
-    [3575] = Smelt(2772),   -- iron
-    [3577] = Smelt(2776),   -- gold
-    [3860] = Smelt(3858),   -- mithril
-    [6037] = Smelt(7911),   -- truesilver
-    [12359] = Smelt(10620), -- thorium
-    [8544] = { makes = 1, reagents = { [4338] = 1 }, enabled = true }, -- mageweave bandage
-    [8545] = { makes = 1, reagents = { [4338] = 2 } },                 -- heavy mageweave bandage
+    [2840] = Smelt(2770, 2657),    -- copper
+    [3576] = Smelt(2771, 3304),    -- tin
+    [2842] = Smelt(2775, 2658),    -- silver
+    [3575] = Smelt(2772, 3307),    -- iron
+    [3577] = Smelt(2776, 3308),    -- gold
+    [3860] = Smelt(3858, 10097),   -- mithril
+    [6037] = Smelt(7911, 10098),   -- truesilver
+    [12359] = Smelt(10620, 16153), -- thorium
+    [8544] = { makes = 1, reagents = { [4338] = 1 }, spell = 10840, enabled = true }, -- mageweave bandage
+    [8545] = { makes = 1, reagents = { [4338] = 2 }, spell = 10841 }, -- heavy mageweave bandage
 }
 
 local TRADE_GOODS = Enum.ItemClass and Enum.ItemClass.Tradegoods or 7
@@ -84,6 +84,14 @@ end
 -- { makes, reagents } of a result, or nil. What the game says beats the built in.
 function JA.Recipe(result)
     return DB().known[result] or BUILT_IN[result]
+end
+
+-- Seconds each craft takes, or nil if the game does not say.
+function JA.CraftSeconds(result)
+    local recipe = JA.Recipe(result)
+    local spell = recipe and (recipe.spell or BUILT_IN[result] and BUILT_IN[result].spell)
+    local info = spell and C_Spell.GetSpellInfo(spell)
+    if info and info.castTime and info.castTime > 0 then return info.castTime / 1000 end
 end
 
 function JA.IsRecipeEnabled(result)
@@ -493,7 +501,7 @@ local function ReadRecipe(id)
         end
     end
     if not next(reagents) or reagents[recipe.outputItemID] then return end
-    return recipe.outputItemID, { makes = math.max(recipe.quantityMin or 1, 1), reagents = reagents }
+    return recipe.outputItemID, { makes = math.max(recipe.quantityMin or 1, 1), reagents = reagents, spell = id }
 end
 
 local function BelongsToSomeoneElse()

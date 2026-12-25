@@ -58,8 +58,19 @@ end
 local function Create(frame)
     local help = JA.CreateText(frame, "GameFontHighlightSmall", 0, 0, JA.CONTENT_WIDTH)
     help:SetText("Los cambios se aplican al momento y tus datos no se borran al apagar algo.")
+    frame.afk = JA.CreateText(frame, "GameFontHighlight", 60, -29)
+    for i, step in ipairs({ -5, 5 }) do
+        local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        button:SetSize(24, 22)
+        button:SetPoint("TOPLEFT", (i - 1) * 26, -24)
+        button:SetText(step < 0 and "-" or "+")
+        button:SetScript("OnClick", function()
+            JA.SetAfkMinutes(JA.AfkMinutes() + step)
+            JA.RefreshTab("settings")
+        end)
+    end
     frame.list = JA.CreateList(frame, 30, CreateRow, FillRow)
-    frame.list.scroll:SetPoint("TOPLEFT", 0, -24)
+    frame.list.scroll:SetPoint("TOPLEFT", 0, -56)
     frame.list.scroll:SetPoint("BOTTOMRIGHT", -24, 0)
 end
 
@@ -70,6 +81,7 @@ local function Render(frame)
         if C_AddOns.IsAddOnLoaded(feature[1]) then lines[#lines + 1] = feature end
     end
     frame.list:SetLines(lines)
+    frame.afk:SetText(("Vas a estar AFK %d minutos (para saber cuánto comprar)"):format(JA.AfkMinutes()))
 end
 
 JA.AddTab("settings", "Ajustes", 4, Create, Render)

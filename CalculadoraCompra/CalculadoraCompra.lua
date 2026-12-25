@@ -195,6 +195,26 @@ local function RenderResults()
     return missing
 end
 
+-- What you have to buy to keep crafting while you are away, or nil.
+local function AfkText(conversion, salePrice, othersPrice)
+    local batch = JA.AfkBatch(current.material, conversion)
+    if not batch or batch.needed == 0 then return nil end
+    local text = ("Para %d min AFK: |cffffd100%d|r"):format(JA.AfkMinutes(), batch.needed)
+    if batch.missing == 0 then return text .. ", ya los tienes" end
+    if batch.have > 0 or batch.mailed > 0 then
+        local mailed = batch.mailed > 0 and (" y %d en el correo"):format(batch.mailed) or ""
+        text = text .. ("\nLlevas %d%s, te faltan |cffffd100%d|r"):format(batch.have, mailed, batch.missing)
+    end
+    local units, cost, highestPrice = PurchaseCost(current.listings, batch.missing)
+    if units < batch.missing then text = text .. ("\n%sSolo hay %d a la vista|r"):format(ORANGE, units) end
+    text = text .. ("\nTe cuestan %s, hasta %s: %s"):format(JA.FormatMoney(cost), JA.FormatMoney(highestPrice),
+        JA.SignedMoney(Profit(units, cost, salePrice, conversion, othersPrice)))
+    if batch.room < batch.missing then
+        text = text .. ("\n%sEn la bolsa solo te caben %d más|r"):format(ORANGE, batch.room)
+    end
+    return text
+end
+
 local function Render()
     if not current then
         if panel then RenderResults() end
@@ -240,6 +260,9 @@ local function Render()
             JA.SignedMoney(PerMaterial(salePrice, conversion, othersPrice) - highestPrice),
             JA.SignedMoney(Profit(units, cost, salePrice, conversion, othersPrice)))
     end
+
+    local afk = AfkText(conversion, salePrice, othersPrice)
+    if afk then text = text .. "\n\n" .. afk end
 
     local footer = {}
     local history = JA.History
@@ -400,6 +423,7 @@ events:SetScript("OnEvent", function(_, event, payload)
     end
     if event == "COMMODITY_PURCHASE_SUCCEEDED" then
         lastRequested = nil
+        if current and panel and panel:IsShown() then Render() end
         return
     end
     lastEvent = event
