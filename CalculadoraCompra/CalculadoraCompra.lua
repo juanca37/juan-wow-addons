@@ -1,6 +1,7 @@
 -- Calculadora de Compra
 -- Al mirar en la subasta un material que conviertes en otra cosa (paño mágico en
 -- vendas), dice cuántos compensa comprar, hasta qué precio y cuánto ganas.
+-- En una lista de resultados dice cuáles de esos materiales merece la pena abrir.
 -- Solo lee la lista que ya tienes delante: no busca ni compra nada.
 --
 -- Qué se fabrica con cada material se elige en las opciones de Juan's Addons.
@@ -11,9 +12,12 @@ local JA = JuansAddons
 local MINIMO = 20 -- cobre
 local PASO = 5
 local INTENTOS = 10
+local MAX_LINEAS = 10
 local VERDE, NARANJA, GRIS = "|cff40ff40", "|cffff8040", "|cffb0b0b0"
 
 local panel
+local ultimo = "ninguno" -- último aviso de la subasta, para /compra
+local encontrados = {} -- [material] = precio más bajo en la lista de resultados
 local actual -- { material, lotes = { { precio, cantidad } }, sueltos, completa }
 
 local function Minimo()
@@ -85,18 +89,74 @@ local function Texto(plan, donde)
         JA.Dinero(plan.coste), VERDE, JA.Dinero(plan.ganancia))
 end
 
+-- Lo que sacas por cada objeto fabricado: al vendedor y en subasta sin comisión.
+-- nil si el juego aún no lo ha cargado.
+local function Ventas(resultado)
+    local vendedor = select(11, C_Item.GetItemInfo(resultado))
+    if not vendedor then return nil end
+    return vendedor, JA.PrecioSubasta(nil, resultado) * (1 - JA.COMISION)
+end
+
+local function Ajustar(titulo, partes)
+    panel.titulo:SetText(titulo)
+    panel.texto:SetText(table.concat(partes, "\n\n"))
+    panel.minimo:SetText("Ganar al menos " .. JA.Dinero(Minimo()) .. " por cada uno")
+    panel:SetHeight(panel.titulo:GetStringHeight() + panel.texto:GetStringHeight() + 74)
+    panel:Show()
+end
+
+-- La lista de resultados: el más barato de cada material y tu tope.
+local function PintarResultados()
+    local filas, falta = {}, false
+    for material, precio in pairs(encontrados) do
+        local conversion = JA.Conversion(material)
+        local vendedor, subasta
+        if conversion then vendedor, subasta = Ventas(conversion.resultado) end
+        if vendedor then
+            local tope = (math.max(vendedor, subasta) - Minimo()) * conversion.saca / conversion.gasta
+            filas[#filas + 1] = { material = material, precio = precio, tope = math.max(tope, 0) }
+        elseif conversion then
+            C_Item.RequestLoadItemDataByID(conversion.resultado)
+            falta = true
+        end
+    end
+    if #filas == 0 then
+        panel:Hide()
+        return falta
+    end
+    -- Primero los que más dejan por unidad.
+    table.sort(filas, function(a, b)
+        local x, y = a.tope - a.precio, b.tope - b.precio
+        if x ~= y then return x > y end
+        return a.material < b.material
+    end)
+    local partes = {}
+    for i = 1, math.min(#filas, MAX_LINEAS) do
+        local f = filas[i]
+        local compensa = f.precio <= f.tope
+        partes[i] = ("%s\n%s%s|r desde %s, tu tope %s"):format(C_Item.GetItemNameByID(f.material) or "?",
+            compensa and VERDE or NARANJA, compensa and "Compensa" or "No compensa", JA.Dinero(f.precio), JA.Dinero(f.tope))
+    end
+    partes[#partes + 1] = GRIS .. "Abre uno para ver cuántos comprar.|r"
+    Ajustar("Materiales para fabricar", partes)
+    return falta
+end
+
 local function Pintar()
-    local conversion = actual and JA.Conversion(actual.material)
+    if not actual then
+        if panel then PintarResultados() end
+        return
+    end
+    local conversion = JA.Conversion(actual.material)
     if not conversion then
         if panel then panel:Hide() end
         return
     end
-    local vendedor = select(11, C_Item.GetItemInfo(conversion.resultado))
+    local vendedor, subasta = Ventas(conversion.resultado)
     if not vendedor then
         panel:Hide()
         return
     end
-    local subasta = JA.PrecioSubasta(nil, conversion.resultado) * (1 - JA.COMISION)
     local seguro = Plan(vendedor, conversion, actual.lotes, actual.sueltos)
     local posible = subasta > vendedor and Plan(subasta, conversion, actual.lotes, actual.sueltos)
 
@@ -117,12 +177,8 @@ local function Pintar()
         partes[#partes + 1] = GRIS .. "Puede haber más: baja en la lista para cargarlos.|r"
     end
 
-    panel.titulo:SetText(("%s > %s"):format(C_Item.GetItemNameByID(actual.material) or "?",
-        C_Item.GetItemNameByID(conversion.resultado) or "?"))
-    panel.texto:SetText(table.concat(partes, "\n\n"))
-    panel.minimo:SetText("Ganar al menos " .. JA.Dinero(Minimo()) .. " por cada uno")
-    panel:SetHeight(panel.titulo:GetStringHeight() + panel.texto:GetStringHeight() + 74)
-    panel:Show()
+    Ajustar(("%s > %s"):format(C_Item.GetItemNameByID(actual.material) or "?",
+        C_Item.GetItemNameByID(conversion.resultado) or "?"), partes)
 end
 
 local function BotonMinimo(signo, cambio)
@@ -138,7 +194,7 @@ local function BotonMinimo(signo, cambio)
 end
 
 local function CrearPanel()
-    panel = CreateFrame("Frame", nil, AuctionHouseFrame, "BackdropTemplate")
+    panel = CreateFrame("Frame", nil, AuctionHouseFrame or UIParent, "BackdropTemplate")
     panel:SetBackdrop({
         bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -147,7 +203,11 @@ local function CrearPanel()
     })
     panel:SetBackdropColor(0.05, 0.05, 0.08, 0.95)
     panel:SetWidth(270)
-    panel:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 6, -20)
+    if AuctionHouseFrame then
+        panel:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 6, -20)
+    else
+        panel:SetPoint("CENTER")
+    end
     panel:SetFrameStrata("HIGH")
     panel:SetClampedToScreen(true)
     panel:EnableMouse(true)
@@ -188,7 +248,6 @@ local function PintarCuandoCargue(esta, resultado, intentos)
 end
 
 local function Mostrar(material, lotes, completa, sueltos)
-    if not AuctionHouseFrame then return end
     table.sort(lotes, function(a, b) return a.precio < b.precio end)
     local esta = { material = material, lotes = lotes, completa = completa, sueltos = sueltos }
     actual = esta
@@ -201,16 +260,54 @@ local function Mostrar(material, lotes, completa, sueltos)
     PintarCuandoCargue(esta, conversion.resultado, INTENTOS)
 end
 
+local repasar = false
+local function MostrarResultados(intentos)
+    actual = nil
+    if not next(encontrados) then
+        if panel then panel:Hide() end
+        return
+    end
+    if not panel then CrearPanel() end
+    if PintarResultados() and intentos > 0 and not repasar then
+        repasar = true
+        C_Timer.After(0.3, function()
+            repasar = false
+            if not actual and next(encontrados) then MostrarResultados(intentos - 1) end
+        end)
+    end
+end
+
+local function AnadirResultados(resultados)
+    for _, fila in ipairs(resultados or {}) do
+        local id = fila.itemKey.itemID
+        if fila.minPrice > 0 and fila.totalQuantity > 0 and JA.Conversion(id) then
+            encontrados[id] = math.min(encontrados[id] or math.huge, fila.minPrice)
+        end
+    end
+    MostrarResultados(INTENTOS)
+end
+
 local eventos = CreateFrame("Frame")
 eventos:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED")
 eventos:RegisterEvent("COMMODITY_SEARCH_RESULTS_ADDED")
 eventos:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED")
 eventos:RegisterEvent("ITEM_SEARCH_RESULTS_ADDED")
+eventos:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+eventos:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
 eventos:RegisterEvent("AUCTION_HOUSE_CLOSED")
 eventos:SetScript("OnEvent", function(_, evento, objeto)
     if evento == "AUCTION_HOUSE_CLOSED" then
         actual = nil
+        wipe(encontrados)
         if panel then panel:Hide() end
+        return
+    end
+    ultimo = evento
+    if evento == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then
+        wipe(encontrados)
+        AnadirResultados(C_AuctionHouse.GetBrowseResults())
+    elseif evento == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
+        AnadirResultados(objeto)
     elseif evento:find("^COMMODITY") then
         local lotes, completa = LeerSueltos(objeto)
         Mostrar(objeto, lotes, completa, true)
@@ -223,3 +320,11 @@ end)
 JA.AlCambiarConversiones(function()
     if panel and panel:IsShown() then Pintar() end
 end)
+
+-- Para saber qué falla si el panel no sale.
+SLASH_CALCULADORACOMPRA1 = "/compra"
+SlashCmdList["CALCULADORACOMPRA"] = function()
+    JA.Mensaje(("calculadora: último aviso %s, objeto %s, lotes %d, fabricas %s, panel %s"):format(ultimo,
+        tostring(actual and actual.material), actual and #actual.lotes or 0,
+        tostring(actual and JA.Elegida(actual.material)), panel and (panel:IsVisible() and "visible" or "oculto") or "sin crear"))
+end
