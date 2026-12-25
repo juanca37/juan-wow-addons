@@ -11,7 +11,6 @@ local JA = JuansAddons
 local MAX_RETRIES = 10
 local MAX_LINES = 10
 local WIDTH = 360
-local CRAFT_BATCHES = { 1, 10, 20, 50, 100 } -- how many crafts to show when crafting loses money
 local COLUMNS = { 75, 60, 85, 115 }
 local GREEN, ORANGE, GREY = "|cff40ff40", "|cffff8040", "|cffb0b0b0"
 
@@ -124,22 +123,6 @@ local function PurchaseCost(listings, quantity)
         units, cost, highestPrice = units + n, cost + n * listing.price, listing.price
     end
     return units, cost, highestPrice
-end
-
--- When there is no profit, what it costs to craft a few to level the profession:
--- one row per batch, as far as the listed material goes.
-local function Losses(listings, salePrice, conversion)
-    local available = 0
-    for _, listing in ipairs(listings) do available = available + listing.quantity end
-    local rows = {}
-    for _, crafts in ipairs(CRAFT_BATCHES) do
-        local quantity = crafts * conversion.uses
-        if quantity > available then break end
-        local _, cost, highestPrice = PurchaseCost(listings, quantity)
-        local total = Profit(quantity, cost, salePrice, conversion)
-        rows[#rows + 1] = { crafts = crafts, highestPrice = highestPrice, each = total / crafts, total = total }
-    end
-    return rows
 end
 
 -- ----------------------------------------------------------------------------
@@ -256,11 +239,7 @@ local function Render()
     end
     local columns
     if #steps == 0 then
-        text = text .. ("\n\n%sNo compensa comprar.|r Si es para subir la profesión, perderías:"):format(ORANGE)
-        columns = { { GREY .. "Fabricas|r", GREY .. "Hasta|r", GREY .. "Cada vez|r", GREY .. "En total|r" } }
-        for _, p in ipairs(Losses(listings, salePrice, conversion)) do
-            columns[#columns + 1] = { tostring(p.crafts), JA.FormatMoney(p.highestPrice), SignedMoney(p.each), SignedMoney(p.total) }
-        end
+        text = text .. ("\n\n%sNo compensa comprar.|r El más barato: %s"):format(ORANGE, JA.FormatMoney(listings[1].price))
     else
         columns = { { GREY .. "Hasta|r", GREY .. "Compras|r", GREY .. "El más caro|r", GREY .. "En total|r" } }
         for _, e in ipairs(Sample(steps)) do
