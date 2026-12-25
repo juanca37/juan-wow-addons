@@ -119,7 +119,7 @@ eventos:RegisterEvent("PLAYER_LOGIN")
 eventos:SetScript("OnEvent", function()
     local version = C_AddOns.GetAddOnMetadata(NOMBRE, "Version") or "?"
     local cargados = {}
-    for _, addon in ipairs({ "MejorValorBolsa", "MenosValor", "MoverTodo", "CorreoConHueco" }) do
+    for _, addon in ipairs({ "MejorValorBolsa", "MenosValor", "MoverTodo", "CorreoConHueco", "CalculadoraCompra" }) do
         if C_AddOns.IsAddOnLoaded(addon) then
             cargados[#cargados + 1] = C_AddOns.GetAddOnMetadata(addon, "Title")
         end

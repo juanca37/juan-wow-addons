@@ -9,6 +9,7 @@ Addons para World of Warcraft: Forever. Van todos en el mismo paquete y cada uno
 | **Menos Valor** | Un botón en la bolsa que marca el montón que menos vale. |
 | **Mover Todo** | Mayús + clic derecho mueve todos los montones de un objeto: al vendedor, al banco o al correo. |
 | **Correo Con Hueco** | "Abrir todo" deja siempre un hueco libre en la bolsa. |
+| **Calculadora de Compra** | Al mirar un material en la subasta dice cuántos compensa comprar para fabricar y vender, hasta qué precio y cuánto ganas. |
 
 Los precios de subasta salen de Auctionator.
 

@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Calculadora de Compra
+## Notes: En la subasta te dice cuánto material compensa comprar para fabricar y vender, y cuánto ganas.
+## Version: @version@
+## Category: Juan's Addons
+## Group: JuansAddons
+## Dependencies: JuansAddons
+## SavedVariables: CalculadoraCompraDB
+
+CalculadoraCompra.lua
