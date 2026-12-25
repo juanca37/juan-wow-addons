@@ -214,16 +214,23 @@ local function OnEnter(self)
     GameTooltip:AddLine("Lo que vale lo que llevas")
     GameTooltip:AddDoubleLine("Bolsas", FullMoney(value), 1, 0.82, 0, 1, 1, 1)
     GameTooltip:AddDoubleLine("Oro", FullMoney(GetMoney()), 1, 0.82, 0, 1, 1, 1)
+    local mail = JA.MailValue()
+    local mailTotal = mail and mail.total or 0
+    if mail then
+        GameTooltip:AddDoubleLine("En el correo" .. (mail.missing and " (cargando)" or ""),
+            FullMoney(mailTotal) .. (mail.more and " o más" or ""), 1, 0.82, 0, 1, 1, 1)
+    end
     local s = Auctions()
     if s then
         GameTooltip:AddDoubleLine(("En subasta (%d)"):format(s.n), FullMoney(s.active), 1, 0.82, 0, 1, 1, 1)
         if s.sold > 0 then
             GameTooltip:AddDoubleLine("Vendido, por cobrar", FullMoney(s.sold), 1, 0.82, 0, 1, 1, 1)
         end
-        GameTooltip:AddDoubleLine(s.active > 0 and "Total (si se vende todo)" or "Total", FullMoney(value + GetMoney() + s.active + s.sold), 0.25, 1, 0.25, 0.25, 1, 0.25)
+        GameTooltip:AddDoubleLine(s.active > 0 and "Total (si se vende todo)" or "Total",
+            FullMoney(value + GetMoney() + mailTotal + s.active + s.sold), 0.25, 1, 0.25, 0.25, 1, 0.25)
         GameTooltip:AddLine("Subastas vistas " .. TimeAgo(s.seenAt), 0.7, 0.7, 0.7)
     else
-        GameTooltip:AddDoubleLine("Total", FullMoney(value + GetMoney()), 0.25, 1, 0.25, 0.25, 1, 0.25)
+        GameTooltip:AddDoubleLine("Total", FullMoney(value + GetMoney() + mailTotal), 0.25, 1, 0.25, 0.25, 1, 0.25)
         GameTooltip:AddLine("Abre la subasta para contar lo que tienes puesto", 0.7, 0.7, 0.7)
     end
     if bagValue.hasCrafted or #bagValue.batches > 0 then

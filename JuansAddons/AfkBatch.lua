@@ -5,11 +5,8 @@
 local JA = JuansAddons
 
 local DEFAULT_MINUTES = 35
-local MAIL = Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo or 17
 local LAST_NORMAL_BAG = NUM_BAG_SLOTS or 4
 local REAGENT_BAG = LAST_NORMAL_BAG + 1
-
-local inMail = {} -- [itemID] = bought since you last opened the mailbox
 
 function JA.AfkMinutes()
     return JuansAddonsDB and JuansAddonsDB.afkMinutes or DEFAULT_MINUTES
@@ -48,27 +45,7 @@ function JA.AfkBatch(material, conversion)
     local room = Room(material)
     if not room then return nil end
     local needed = math.floor(JA.AfkMinutes() * 60 / seconds) * recipe.reagents[material]
-    local have, mailed = C_Item.GetItemCount(material) or 0, inMail[material] or 0
+    local have, mailed = C_Item.GetItemCount(material) or 0, JA.MailCount(material)
     return { needed = needed, have = have, mailed = mailed, missing = math.max(needed - have - mailed, 0),
         room = math.max(room - mailed, 0) }
 end
-
-local purchase
-hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(itemID, quantity)
-    purchase = { itemID = itemID, quantity = quantity }
-end)
-
-local events = CreateFrame("Frame")
-events:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED")
-events:RegisterEvent("COMMODITY_PURCHASE_FAILED")
-events:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
-events:SetScript("OnEvent", function(_, event, interaction)
-    if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
-        if interaction == MAIL then wipe(inMail) end
-        return
-    end
-    if event == "COMMODITY_PURCHASE_SUCCEEDED" and purchase then
-        inMail[purchase.itemID] = (inMail[purchase.itemID] or 0) + purchase.quantity
-    end
-    purchase = nil
-end)
