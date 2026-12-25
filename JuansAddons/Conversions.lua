@@ -194,7 +194,8 @@ local function Others(recipe, material)
 end
 
 -- Everything a material can be made into, directly or through what is made from it
--- (tin ore > tin bar > bronze): { { result, uses, makes, others, single }, ... }
+-- (tin ore > tin bar > bronze): { { result, uses, makes, others, single, via }, ... }
+-- via: { result, crafts } of the step in between, per craft of the result.
 local function Entries(material)
     local entries, seen = {}, { [material] = true }
     for _, result in ipairs(UsedIn()[material] or {}) do
@@ -216,7 +217,8 @@ local function Entries(material)
                     others[#others + 1] = { itemID = other.itemID, count = other.count * batches }
                 end
                 entries[#entries + 1] = { result = result, uses = first.uses * batches, makes = recipe.makes,
-                    others = others, single = single }
+                    others = others, single = single,
+                    via = { result = first.result, crafts = batches } }
             end
         end
     end
@@ -299,11 +301,22 @@ end
 
 -- What buying the other reagents of an option costs, per craft. nil if something has
 -- not loaded yet.
-function JA.OthersPrice(option)
+-- With `strict`, also nil if one of them has no price to buy it at.
+function JA.OthersPrice(option, strict)
     return OthersCost(option, function(itemID)
         local price = JA.AuctionPrice(nil, itemID)
-        return price > 0 and price or UnitValue(itemID)
+        if price > 0 then return price end
+        return not strict and UnitValue(itemID) or nil
     end)
+end
+
+-- Seconds one craft of an option takes, including the step in between. nil if the game
+-- does not say.
+function JA.OptionSeconds(option)
+    local seconds = JA.CraftSeconds(option.result)
+    if not seconds or not option.via then return seconds end
+    local before = JA.CraftSeconds(option.via.result)
+    return before and seconds + before * option.via.crafts
 end
 
 -- "1 Lingote de cobre y 1 Carbón", or how many materials when there are too many.

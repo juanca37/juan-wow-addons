@@ -3,7 +3,9 @@
 
 local JA = JuansAddons
 
-local COLUMNS = { { "Material", 170 }, { "Precio", 85 }, { "Para hacer", 170 }, { "Ganas con cada uno", 130 } }
+local COLUMNS = {
+    { "Compras", 170 }, { "Precio", 85 }, { "Para hacer", 190 }, { "Ganas con cada uno", 135 }, { "Por hora fabricando", 140 },
+}
 
 local function CreateRow(parent)
     local row = CreateFrame("Frame", nil, parent)
@@ -17,42 +19,61 @@ local function CreateRow(parent)
 end
 
 local function FillRow(row, line)
+    local result = JA.ItemName(line.result)
     row.cells[1]:SetText(JA.ItemName(line.material))
     row.cells[2]:SetText(line.price and JA.FormatMoney(line.price) or "sin precio")
-    row.cells[3]:SetText(JA.ItemName(line.result))
+    row.cells[3]:SetText(line.enabled and result or "|cff909090" .. result .. "|r")
     row.cells[4]:SetText(line.profit and JA.SignedMoney(line.profit) or "")
+    row.cells[5]:SetText(line.hourly and JA.SignedMoney(line.hourly) or line.profit and "?" or "")
 end
 
 local function Create(frame)
     local help = JA.CreateText(frame, "GameFontHighlightSmall", 0, 0, JA.CONTENT_WIDTH)
-    help:SetText("Con el último precio que ha visto Auctionator, sin la comisión de lo que vendas en subasta. "
-        .. "Abre el material en la subasta para ver cuántos hay y a qué precio.")
+    help:SetText("Con el precio más barato que vio Auctionator, y ya sin la comisión. Por hora cuenta todos los pasos: "
+        .. "fundir el mineral y luego hacer el acero.\nEn gris, las recetas que no tienes marcadas y dejarían dinero. "
+        .. "Con un ? falta saber cuánto tarda: abre la ventana de esa profesión.")
+    help:SetSpacing(2)
     local x = 0
     for _, column in ipairs(COLUMNS) do
-        JA.CreateText(frame, "GameFontNormalSmall", x, -38):SetText(column[1])
+        JA.CreateText(frame, "GameFontNormalSmall", x, -48):SetText(column[1])
         x = x + column[2]
     end
     frame.list = JA.CreateList(frame, 20, CreateRow, FillRow)
-    frame.list.scroll:SetPoint("TOPLEFT", 0, -56)
+    frame.list.scroll:SetPoint("TOPLEFT", 0, -66)
     frame.list.scroll:SetPoint("BOTTOMRIGHT", -24, 0)
 end
 
--- The most profitable first; the ones without a price go last.
+-- One way of using a material bought at `price`: { material, price, result, enabled,
+-- profit = per unit of material, hourly }.
+local function BuildLine(material, price, option)
+    local line = { material = material, price = price, result = option.result, enabled = option.enabled }
+    local unit, othersPrice = JA.UnitValue(option.result), JA.OthersPrice(option, true)
+    if price and unit and othersPrice then
+        local perCraft = unit * option.makes - othersPrice - price * option.uses
+        local seconds = JA.OptionSeconds(option)
+        line.profit = perCraft / option.uses
+        line.hourly = seconds and perCraft * 3600 / seconds
+    end
+    return line
+end
+
+-- Whatever pays the most per hour first; the ones without a price go last.
 local function Render(frame)
     local lines = {}
     for _, material in ipairs(JA.Materials()) do
-        local conversion = JA.Conversion(material)
-        if conversion then
-            local price = JA.AuctionPrice(nil, material)
-            local line = { material = material, result = conversion.result, price = price > 0 and price or nil }
-            if line.price and conversion.value then line.profit = conversion.value - price end
-            lines[#lines + 1] = line
+        local price = JA.AuctionPrice(nil, material)
+        for _, option in ipairs(JA.Options(material)) do
+            local line = BuildLine(material, price > 0 and price or nil, option)
+            if option.enabled or (line.profit or 0) > 0 then lines[#lines + 1] = line end
         end
     end
     table.sort(lines, function(a, b)
-        local x, y = a.profit or -math.huge, b.profit or -math.huge
+        local x, y = a.hourly or -math.huge, b.hourly or -math.huge
         if x ~= y then return x > y end
-        return a.material < b.material
+        x, y = a.profit or -math.huge, b.profit or -math.huge
+        if x ~= y then return x > y end
+        if a.material ~= b.material then return a.material < b.material end
+        return a.result < b.result
     end)
     frame.list:SetLines(lines)
 end
