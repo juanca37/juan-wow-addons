@@ -6,6 +6,10 @@ local JA = JuansAddons
 local ROW_HEIGHT = 20
 local COLUMNS = { { "Día", 80 }, { "Compraste", 75 }, { "A", 85 }, { "Vendiste", 75 }, { "A", 85 }, { "Ganaste", 110 } }
 
+-- The menu on the left: one row per material.
+local MENU_WIDTH, MENU_ROW_HEIGHT = 196, 36
+local LEFT = MENU_WIDTH + 34 -- where the rest of the tab starts, after the scroll bar
+
 local tab -- frame of the tab, once created
 local material
 local expanded = {} -- [day] = true if its purchases and sales are shown
@@ -75,6 +79,47 @@ local function FillRow(row, line)
     row.text:SetText(line.text or "")
 end
 
+-- What you have sold made from a material, or what you would make if nothing yet.
+local function MadeFrom(itemID)
+    local names, seen = {}, {}
+    for _, sale in ipairs(H.DB().sales[itemID] or {}) do
+        if sale.itemID ~= itemID and not seen[sale.itemID] then
+            seen[sale.itemID] = true
+            names[#names + 1] = JA.ItemName(sale.itemID)
+        end
+    end
+    if #names == 0 then
+        local conversion = JA.Conversion(itemID)
+        names[1] = conversion and JA.ItemName(conversion.result)
+    end
+    return table.concat(names, ", ")
+end
+
+local function CreateMenuRow(parent)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.selected = row:CreateTexture(nil, "BACKGROUND")
+    row.selected:SetAllPoints()
+    row.selected:SetColorTexture(1, 0.82, 0, 0.15)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(26, 26)
+    row.icon:SetPoint("LEFT", 4, 0)
+    row.name = JA.CreateText(row, "GameFontHighlight", 36, -4, MENU_WIDTH - 40)
+    row.made = JA.CreateText(row, "GameFontDisableSmall", 36, -20, MENU_WIDTH - 40)
+    row.name:SetWordWrap(false)
+    row.made:SetWordWrap(false)
+    row:SetScript("OnClick", function() H.Open(row.material) end)
+    return row
+end
+
+local function FillMenuRow(row, itemID)
+    row.material = itemID
+    row.icon:SetTexture(C_Item.GetItemIconByID(itemID))
+    row.name:SetText(JA.ItemName(itemID))
+    row.made:SetText(MadeFrom(itemID))
+    row.selected:SetShown(itemID == material)
+end
+
 local function Render()
     local materials = H.MaterialsWithData()
     material = material or materials[1]
@@ -99,45 +144,28 @@ local function Render()
         end
         tab.summary:SetText(table.concat(parts, "\n"))
     end
-    tab.prevButton:SetShown(#materials > 1)
-    tab.nextButton:SetShown(#materials > 1)
+    tab.menu:SetLines(materials)
     tab.list:SetLines(lines)
-end
-
-local function ChangeMaterial(step)
-    local materials = H.MaterialsWithData()
-    if #materials == 0 then return end
-    local current = 1
-    for i, m in ipairs(materials) do
-        if m == material then current = i end
-    end
-    material = materials[(current - 1 + step) % #materials + 1]
-    wipe(expanded)
-    JA.RefreshTab("history")
-end
-
-local function CreateStepButton(label, step, x)
-    local button = CreateFrame("Button", nil, tab, "UIPanelButtonTemplate")
-    button:SetSize(24, 22)
-    button:SetPoint("TOPLEFT", x, 0)
-    button:SetText(label)
-    button:SetScript("OnClick", function() ChangeMaterial(step) end)
-    return button
 end
 
 local function Create(frame)
     tab = frame
-    tab.prevButton, tab.nextButton = CreateStepButton("<", -1, 0), CreateStepButton(">", 1, 26)
-    tab.title = JA.CreateText(tab, "GameFontNormalLarge", 60, -3)
-    tab.summary = JA.CreateText(tab, "GameFontHighlight", 0, -32, JA.CONTENT_WIDTH)
+    tab.menu = JA.CreateList(tab, MENU_ROW_HEIGHT, CreateMenuRow, FillMenuRow, MENU_WIDTH)
+    tab.menu.scroll:SetPoint("TOPLEFT", 0, 0)
+    tab.menu.scroll:SetPoint("BOTTOMLEFT", 0, 0)
+    tab.menu.scroll:SetWidth(MENU_WIDTH)
+
+    local width = JA.CONTENT_WIDTH - LEFT
+    tab.title = JA.CreateText(tab, "GameFontNormalLarge", LEFT, -3, width)
+    tab.summary = JA.CreateText(tab, "GameFontHighlight", LEFT, -32, width)
     tab.summary:SetSpacing(3)
-    local x = 0
+    local x = LEFT
     for _, column in ipairs(COLUMNS) do
         JA.CreateText(tab, "GameFontNormalSmall", x, -90):SetText(column[1])
         x = x + column[2]
     end
-    tab.list = JA.CreateList(tab, ROW_HEIGHT, CreateRow, FillRow)
-    tab.list.scroll:SetPoint("TOPLEFT", 0, -108)
+    tab.list = JA.CreateList(tab, ROW_HEIGHT, CreateRow, FillRow, width - 24)
+    tab.list.scroll:SetPoint("TOPLEFT", LEFT, -108)
     tab.list.scroll:SetPoint("BOTTOMRIGHT", -24, 0)
 end
 

@@ -2,7 +2,7 @@
 
 local JA = JuansAddons
 
-local WIDTH, HEIGHT = 620, 480
+local WIDTH, HEIGHT = 800, 480
 local TAB_WIDTH, TAB_HEIGHT = 110, 24
 JA.CONTENT_WIDTH = WIDTH - 32
 
@@ -92,11 +92,13 @@ end
 
 -- A scrolling list that reuses its rows. `createRow(parent)` returns a row and
 -- `fillRow(row, line)` writes one of the lines given to list:SetLines(lines).
-function JA.CreateList(parent, rowHeight, createRow, fillRow)
+-- `width` leaves room for the scroll bar on its right; by default, the whole tab.
+function JA.CreateList(parent, rowHeight, createRow, fillRow, width)
+    width = width or JA.CONTENT_WIDTH - 24
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     local list = { scroll = scroll, rows = {} }
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(JA.CONTENT_WIDTH - 24, 1)
+    content:SetSize(width, 1)
     scroll:SetScrollChild(content)
 
     function list:SetLines(lines)
@@ -104,7 +106,7 @@ function JA.CreateList(parent, rowHeight, createRow, fillRow)
             local row = self.rows[i]
             if not row then
                 row = createRow(content)
-                row:SetSize(JA.CONTENT_WIDTH - 24, rowHeight)
+                row:SetSize(width, rowHeight)
                 row:SetPoint("TOPLEFT", 0, -(i - 1) * rowHeight)
                 self.rows[i] = row
             end
