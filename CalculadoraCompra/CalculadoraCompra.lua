@@ -10,6 +10,7 @@ local JA = JuansAddons
 
 local MAX_RETRIES = 10
 local MAX_LINES = 10
+local AVERAGE_DAYS = 7
 local WIDTH = 360
 local COLUMNS = { 75, 60, 85, 115 }
 local ORANGE, GREY = "|cffff8040", "|cffb0b0b0"
@@ -195,6 +196,21 @@ local function RenderResults()
     return missing
 end
 
+-- What you usually pay for a material, compared with the cheapest one now, or nil.
+local function AverageText(material, cheapest)
+    if not JA.History then return nil end
+    local average, n = JA.History.AveragePurchase(material, AVERAGE_DAYS)
+    if not average then return nil end
+    local text = ("Tu media de %d días: |cffffd100%s|r (%d comprados)"):format(AVERAGE_DAYS, JA.FormatMoney(average), n)
+    local difference = math.floor(cheapest + 0.5) - math.floor(average + 0.5)
+    if difference < 0 then
+        return text .. ("\n|cff40ff40Ahora está %s más barato|r"):format(JA.FormatMoney(-difference))
+    elseif difference > 0 then
+        return text .. ("\n%sAhora está %s más caro|r"):format(ORANGE, JA.FormatMoney(difference))
+    end
+    return text .. "\nAhora está igual"
+end
+
 -- What you have to buy to keep crafting while you are away, or nil.
 local function AfkText(conversion, salePrice, othersPrice)
     local batch = JA.AfkBatch(current.material, conversion)
@@ -251,6 +267,9 @@ local function Render()
     if #conversion.others > 0 then
         text = text .. ("\nCada vez necesitas también %s (%s)"):format(JA.OthersText(conversion), JA.FormatMoney(othersPrice))
     end
+
+    local average = AverageText(current.material, listings[1].price)
+    if average then text = text .. "\n" .. average end
 
     current.quantity = SelectedQuantity()
     local units, cost, highestPrice = PurchaseCost(listings, current.quantity or 0)

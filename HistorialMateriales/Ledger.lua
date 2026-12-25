@@ -252,6 +252,16 @@ function H.LastPurchase(material)
     end
 end
 
+-- Average unit price of what you bought in the last `days` days, and how many. nil if
+-- you bought nothing.
+function H.AveragePurchase(material, days)
+    local since, n, cost = time() - days * 86400, 0, 0
+    for _, lot in ipairs(H.DB().lots[material] or {}) do
+        if lot.kind == "purchase" and lot.t >= since then n, cost = n + lot.n, cost + lot.cost end
+    end
+    if n > 0 then return cost / n, n end
+end
+
 -- Materials with any purchase or sale, most recently used first.
 function H.MaterialsWithData()
     local lastUsed = {}
