@@ -14,15 +14,13 @@ Por comprobar en el juego: que los montones en subasta se lean con el precio ent
 
 **Calculadora de Compra (idea A):** cuánto paño compensa comprar y cuánto ganas. Por probar en el juego.
 
+**Dónde Vender (idea 2):** marcas en la pestaña Venta de Auctionator. Por probar en el juego.
+
 **Pieza común:** el cálculo del valor está en `JuansAddons`, para que todos den la misma cifra.
 
-## 2. Qué vender en subasta y qué al vendedor
+## 2. Vender de golpe lo del vendedor
 
-Un icono en la pestaña de ventas de la subasta que diga qué compensa subastar.
-
-- Por decidir: ¿pestaña normal o la de Auctionator?
-- Por ver: qué marca ahora Profiteer.
-- Posible extra: un botón que venda de golpe todo lo que va al vendedor.
+Dónde Vender ya marca qué renta más al vendedor. Posible extra: un botón que lo venda todo de una vez.
 
 ## 3. Mejoras de las conversiones
 

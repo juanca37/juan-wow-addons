@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Dónde Vender
+## Notes: En la pestaña Venta de Auctionator marca lo que renta más vender al vendedor y lo que vas a fabricar.
+## Version: @version@
+## Category: Juan's Addons
+## Group: JuansAddons
+## Dependencies: JuansAddons, Auctionator
+
+DondeVender.lua
