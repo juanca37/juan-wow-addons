@@ -18,30 +18,13 @@ Por comprobar en el juego: que lo vendido por cobrar se lea con el importe enter
 
 **Historial de Materiales (idea 6):** compras, ventas y ganancia de cada material con `/historial`. Lo picado y lo que ya tenía van aparte y sin coste. Por probar en el juego.
 
+**Ventana `/juan` (ideas 2, 3 y 7):** pestañas de recetas, historial, calculadora y ajustes. Cada receta tiene su casilla, las de varios materiales reparten lo que llevas sin contar nada dos veces, y cada función se apaga por separado. Sin publicar y por probar en el juego.
+
 **Pieza común:** el cálculo del valor está en `JuansAddons`, para que todos den la misma cifra.
-
-## 2. Elegir recetas en `/juan`
-
-Cada material sale con las recetas que el personaje se sabe y una casilla en cada una. Las nuevas aparecen desactivadas. Con varias activadas cuenta la que más da; sin ninguna, el material cuenta en bruto.
-
-## 3. Recetas de varios materiales
-
-Bronce, acero y demás. Lo que llevas en la bolsa se reparte sin contar nada dos veces, y lo que sobra cuenta suelto.
-
-## 7. `/juan` como ventana principal
-
-Que `/juan` abra una ventana propia con pestañas, y no solo la pantalla de materiales:
-
-- **Recetas:** el selector de la idea 2.
-- **Historial:** lo que hoy abre `/historial`.
-- **Calculadora:** la tabla de ganancia. Los precios de cada lote solo se pueden leer con la subasta abierta.
-- **Ajustes:** una casilla para encender o apagar cada función.
-
-Encaja con la limpieza: con las casillas se pueden juntar los addons sin perder el poder apagarlos por separado.
 
 ## Limpieza
 
-Después de usarlos unos días: ver qué addons usa de verdad, y quitar o juntar el resto.
+Después de usarlos unos días: ver qué addons usa de verdad, y quitar o juntar el resto en uno solo. Al juntarlos hay que pasar los datos guardados, porque el juego los guarda con el nombre de cada carpeta.
 
 ## Descartadas
 
