@@ -4,7 +4,7 @@ Addons para World of Warcraft: Forever. Van todos en el mismo paquete y cada uno
 
 | Addon | Qué hace |
 |---|---|
-| **Juan's Addons** | La pieza común. Tiene que estar activada para que funcionen los demás. |
+| **Juan's Addons** | La pieza común: tiene que estar activada para que funcionen los demás. Con `/juan` eliges qué fabricas con cada material. |
 | **Mejor Valor Bolsa** | Cuánto vale lo que llevas, cuánto ganas en cada aventura y lo que tienes en la subasta. |
 | **Menos Valor** | Un botón en la bolsa que marca el montón que menos vale. |
 | **Mover Todo** | Mayús + clic derecho mueve todos los montones de un objeto: al vendedor, al banco o al correo. |

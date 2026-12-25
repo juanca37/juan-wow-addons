@@ -9,6 +9,8 @@ local ULTIMA_BOLSA = NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4
 local botones = {}     -- [ventana] = botón con la cifra
 local valor = 0
 local faltanDatos = false
+local hayFabricados = false
+local mejorEnBruto = {} -- [itemID] = lo que pierdes por fabricar en vez de vender el material
 local pendiente = false
 local eventos = CreateFrame("Frame")
 local Actualizar
@@ -19,13 +21,20 @@ local Actualizar
 
 local function Calcular()
     local total = 0
-    faltanDatos = false
+    faltanDatos, hayFabricados = false, false
+    wipe(mejorEnBruto)
     for bolsa = 0, ULTIMA_BOLSA do
         for hueco = 1, C_Container.GetContainerNumSlots(bolsa) do
             local info = C_Container.GetContainerItemInfo(bolsa, hueco)
             if info then
-                local mejor = JA.ValorMonton(info)
+                local mejor, bruto = JA.ValorMonton(info)
                 if mejor then total = total + mejor else faltanDatos = true end
+                if bruto then
+                    hayFabricados = true
+                    if bruto > mejor then
+                        mejorEnBruto[info.itemID] = (mejorEnBruto[info.itemID] or 0) + bruto - mejor
+                    end
+                end
             end
         end
     end
@@ -209,6 +218,15 @@ local function AlEntrar(self)
         GameTooltip:AddDoubleLine("Total", Entero(valor + GetMoney()), 0.25, 1, 0.25, 0.25, 1, 0.25)
         GameTooltip:AddLine("Abre la subasta para contar lo que tienes puesto", 0.7, 0.7, 0.7)
     end
+    if hayFabricados then
+        GameTooltip:AddLine("Los materiales cuentan ya fabricados", 0.7, 0.7, 0.7)
+    end
+    if next(mejorEnBruto) then
+        GameTooltip:AddLine("Ahora mismo se venden mejor sin fabricar:", 1, 0.5, 0.25)
+        for itemID, diferencia in pairs(mejorEnBruto) do
+            GameTooltip:AddDoubleLine("  " .. (C_Item.GetItemNameByID(itemID) or "?"), "+" .. Entero(diferencia), 1, 0.5, 0.25, 1, 1, 1)
+        end
+    end
     if not JA.Auctionator() then
         GameTooltip:AddLine("Sin Auctionator: solo precios de vendedor", 1, 0.4, 0.4)
     end
@@ -226,6 +244,7 @@ local function AlEntrar(self)
     else
         GameTooltip:AddLine("Clic: empezar una aventura", 0.5, 0.8, 1)
     end
+    GameTooltip:AddLine("Clic derecho: qué fabricas con cada material", 0.5, 0.8, 1)
     GameTooltip:Show()
 end
 
@@ -236,7 +255,12 @@ local function CrearBoton(nombre, padre)
     boton.texto:SetPoint("LEFT")
     boton:SetScript("OnEnter", AlEntrar)
     boton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    boton:SetScript("OnClick", function(self)
+    boton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    boton:SetScript("OnClick", function(self, tecla)
+        if tecla == "RightButton" then
+            JA.AbrirOpciones()
+            return
+        end
         AlternarAventura()
         AlEntrar(self)
     end)
@@ -296,6 +320,12 @@ local function Iniciar()
     MejorValorBolsaAventura = MejorValorBolsaAventura or {}
     reloj = GetTime()
     BuscarBolsas()
+    -- Cambiar una conversión cambia la cifra, pero no es dinero ganado.
+    JA.AlCambiarConversiones(function()
+        local antes = valor
+        Actualizar()
+        if Aventura() then Aventura().inicio = Aventura().inicio + valor - antes end
+    end)
     local api = JA.Auctionator()
     if api and api.RegisterForDBUpdate then
         pcall(api.RegisterForDBUpdate, "MejorValorBolsa", Pedir) -- tras escanear la subasta

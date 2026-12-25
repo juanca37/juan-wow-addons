@@ -46,10 +46,20 @@ function JA.SinComision(bruto)
     return bruto - math.ceil(bruto * JA.COMISION)
 end
 
--- Lo que más te dan por un montón: el vendedor o la subasta sin la comisión.
--- Los ligados y los grises van a precio de vendedor.
--- Devuelve nil si el juego aún no ha cargado el objeto.
-function JA.ValorMonton(info)
+-- Lo que más te dan por una unidad: el vendedor o la subasta sin la comisión.
+-- El segundo valor dice si Auctionator tiene precio. nil si el juego aún no ha
+-- cargado el objeto.
+function JA.ValorUnidad(itemID, link)
+    local vendedor = select(11, C_Item.GetItemInfo(itemID))
+    if not vendedor then
+        C_Item.RequestLoadItemDataByID(itemID)
+        return nil
+    end
+    local subasta = JA.PrecioSubasta(link, itemID)
+    return math.max(vendedor, subasta * (1 - JA.COMISION)), subasta > 0
+end
+
+local function ValorEnBruto(info)
     local cantidad = info.stackCount or 1
     local vendedor = select(11, C_Item.GetItemInfo(info.itemID))
     if not vendedor then
@@ -61,6 +71,24 @@ function JA.ValorMonton(info)
         mejor = math.max(mejor, JA.SinComision(JA.PrecioSubasta(info.hyperlink, info.itemID) * cantidad))
     end
     return mejor
+end
+
+-- Valor de un montón. Los ligados y los grises van a precio de vendedor, y los
+-- materiales con conversión (Conversiones.lua) valen lo que se fabrica con ellos.
+-- El segundo valor, solo si hay conversión, es lo que valdría en bruto.
+-- Devuelve nil si el juego aún no ha cargado algún objeto.
+function JA.ValorMonton(info)
+    local bruto = ValorEnBruto(info)
+    if not bruto then return nil end
+    local conversion = not info.isBound and JA.Conversion(info.itemID)
+    if not conversion then return bruto end
+
+    local unidad, conPrecio = JA.ValorUnidad(conversion.resultado)
+    if not unidad then return nil end
+    local fabricado = unidad * (info.stackCount or 1) * conversion.saca / conversion.gasta
+    -- Sin precio de subasta del resultado no se puede comparar: vale lo que más.
+    if not conPrecio and fabricado < bruto then return bruto end
+    return fabricado, bruto
 end
 
 -- ----------------------------------------------------------------------------

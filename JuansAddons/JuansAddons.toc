@@ -5,5 +5,8 @@
 ## Category: Juan's Addons
 ## Group: JuansAddons
 ## OptionalDeps: Auctionator
+## SavedVariables: JuansAddonsDB
 
 JuansAddons.lua
+Conversiones.lua
+Opciones.lua
