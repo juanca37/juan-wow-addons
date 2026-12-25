@@ -112,6 +112,25 @@ local function Auctions()
     return type(s) == "table" and s.seenAt and s or nil
 end
 
+-- The same figures as the tooltip, at the top of the auction house's Auctions tab.
+local auctionsText
+local function UpdateAuctionsText()
+    local frame = AuctionHouseFrame and AuctionHouseFrame.AuctionsFrame
+    local s = Auctions()
+    if not frame or not s then return end
+    if not auctionsText then
+        auctionsText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        if frame.BidsTab then
+            auctionsText:SetPoint("LEFT", frame.BidsTab, "RIGHT", 16, 0)
+        else
+            auctionsText:SetPoint("TOPLEFT", 260, -8)
+        end
+    end
+    auctionsText:SetText(("|cffffd100En subasta (%d):|r %s   |cffffd100Vendido, por cobrar:|r %s"):format(
+        s.n, FullMoney(s.active), FullMoney(s.sold)))
+    auctionsText:SetShown(JA.IsFeatureEnabled("MejorValorBolsa"))
+end
+
 local function ReadAuctions()
     if not auctionHouseOpen then return end
     local active, sold, n = 0, 0, 0
@@ -129,6 +148,7 @@ local function ReadAuctions()
         end
     end
     MejorValorBolsaSubastas = { active = active, sold = sold, n = n, seenAt = GetServerTime() }
+    UpdateAuctionsText()
 end
 
 local function QueryAuctions(retries)
@@ -332,7 +352,10 @@ local function Initialize()
         Refresh()
         if Adventure() then Adventure().start = Adventure().start + value - before end
     end)
-    JA.OnFeatureToggled("MejorValorBolsa", function() Refresh() end)
+    JA.OnFeatureToggled("MejorValorBolsa", function()
+        Refresh()
+        UpdateAuctionsText()
+    end)
     local api = JA.Auctionator()
     if api and api.RegisterForDBUpdate then
         pcall(api.RegisterForDBUpdate, "MejorValorBolsa", RequestRefresh) -- after an auction house scan
@@ -362,6 +385,7 @@ events:SetScript("OnEvent", function(_, event)
         AddElapsedTime()
     elseif event == "AUCTION_HOUSE_SHOW" then
         auctionHouseOpen = true
+        UpdateAuctionsText()
         RequestAuctions()
     elseif event == "AUCTION_HOUSE_CLOSED" then
         auctionHouseOpen = false
