@@ -29,6 +29,13 @@ La primera versión ya está: cada material cuenta como lo que se fabrica con é
 - Elegir sola la receta que más valga.
 - Recetas con varios materiales (bronce, acero), sin contar lo mismo dos veces y restando lo que se compra al vendedor.
 
+## 6. Historial de compras y ventas
+
+A qué precio compra cada material (hierro, paño, seda), a qué precio vende lo que fabrica con él, y cuánto gana. Verlo dentro del juego, por día y por tanda.
+
+- Journalator ya apunta compras y ventas en Forever, pero no une el material con lo que se fabrica con él.
+- Por decidir: qué coste tiene el mineral que pica él mismo.
+
 ## Propuestas sin decidir
 
 - **Historial de aventuras:** cuánto ganaste en cada una y por hora, para saber qué sitio o qué negocio rinde más.
