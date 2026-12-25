@@ -28,6 +28,10 @@ local function Advice(itemID, link)
         C_Item.RequestLoadItemDataByID(itemID)
         return nil
     end
+    -- Nobody buys grey items, whatever price somebody lists them at.
+    if select(3, C_Item.GetItemInfo(itemID)) == JA.POOR_QUALITY then
+        return ICON_VENDOR, ("Es gris, al vendedor: %s"):format(JA.FormatMoney(vendor))
+    end
     local auction = JA.AuctionPrice(link, itemID) * (1 - JA.AUCTION_CUT)
 
     local note = ""

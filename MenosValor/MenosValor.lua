@@ -25,6 +25,13 @@ local function IsQuestItem(bag, slot, itemID)
     return quest and (quest.isQuestItem or quest.questID) and true or false
 end
 
+-- Why the auction price of a stack does not count, or "".
+local function Reason(info)
+    if info.quality == JA.POOR_QUALITY then return " al vendedor (es gris, la subasta no cuenta)" end
+    if info.isBound then return " al vendedor (está ligado)" end
+    return ""
+end
+
 -- Stacks from least to most valuable. Items with no price (hearthstone, keys...)
 -- are left out: being worth nothing does not make them disposable.
 local function StacksByValue()
@@ -39,7 +46,8 @@ local function StacksByValue()
                     missing = true
                 elseif best > 0 then
                     list[#list + 1] = { bag = bag, slot = slot, itemID = info.itemID,
-                        quantity = info.stackCount or 1, link = info.hyperlink, value = best }
+                        quantity = info.stackCount or 1, link = info.hyperlink, value = best,
+                        reason = Reason(info) }
                 end
             end
         end
@@ -124,9 +132,9 @@ local function MarkNext()
         marker:SetFrameLevel(button:GetFrameLevel() + 5)
         marker:Show()
     end
-    JA.Print(("%s: %s x%d, %s"):format(rank == 1 and "Lo que menos vale" or ("Puesto " .. rank .. " de los que menos valen"),
+    JA.Print(("%s: %s x%d, %s%s"):format(rank == 1 and "Lo que menos vale" or ("Puesto " .. rank .. " de los que menos valen"),
         stack.link or C_Item.GetItemNameByID(stack.itemID) or "?", stack.quantity,
-        JA.FormatMoney(stack.value)))
+        JA.FormatMoney(stack.value), stack.reason))
 end
 
 local buttons = {}
