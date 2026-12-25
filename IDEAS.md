@@ -6,7 +6,7 @@ Un solo repo (`juan-wow-addons`) con varios addons para WoW Forever. Cada uno es
 
 **Mejor Valor Bolsa (3.1.0).** Cuánto vale lo que llevas, cuánto ganas en cada aventura y lo que tienes en la subasta.
 
-Por comprobar en el juego: que los montones en subasta se lean con el precio entero y no por unidad.
+Por comprobar en el juego: que lo vendido por cobrar se lea con el importe entero.
 
 **Menos Valor** (idea 1), **Mover Todo** (idea 4) y **Correo Con Hueco** (idea 5). Por probar en el juego.
 

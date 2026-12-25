@@ -1,28 +1,24 @@
 -- Calculadora de Compra
 -- Al mirar en la subasta un material que conviertes en otra cosa (paño mágico en
--- vendas), dice cuántos compensa comprar, hasta qué precio y cuánto ganas.
+-- vendas), dice cuánto ganas según hasta qué precio compres.
 -- En una lista de resultados dice cuáles de esos materiales merece la pena abrir.
 -- Solo lee la lista que ya tienes delante: no busca ni compra nada.
 --
 -- Qué se fabrica con cada material se elige en las opciones de Juan's Addons.
--- CalculadoraCompraDB = { minimo = cobre que quieres ganar por objeto fabricado }
 
 local JA = JuansAddons
 
-local MINIMO = 20 -- cobre
-local PASO = 5
 local INTENTOS = 10
 local MAX_LINEAS = 10
+local ANCHO = 360
+local COLUMNAS = { 75, 60, 85, 115 }
 local VERDE, NARANJA, GRIS = "|cff40ff40", "|cffff8040", "|cffb0b0b0"
 
 local panel
 local ultimo = "ninguno" -- último aviso de la subasta, para /compra
 local encontrados = {} -- [material] = precio más bajo en la lista de resultados
-local actual -- { material, lotes = { { precio, cantidad } }, sueltos, completa }
-
-local function Minimo()
-    return CalculadoraCompraDB and CalculadoraCompraDB.minimo or MINIMO
-end
+local pulsado -- { material, cantidad } de la última vez que diste a comprar
+local actual -- { material, lotes = { { precio, cantidad } }, completa, cantidad }
 
 -- ----------------------------------------------------------------------------
 -- LEER LA LISTA
@@ -39,14 +35,14 @@ local function LeerSueltos(itemID)
     return lotes, C_AuctionHouse.HasFullCommoditySearchResults(itemID)
 end
 
--- Lo demás se vende por lotes cerrados, con un precio para el lote entero.
+-- Lo que no se vende suelto también viene con el precio de una unidad.
 local function LeerLotes(itemKey)
     local lotes = {}
     for i = 1, C_AuctionHouse.GetNumItemSearchResults(itemKey) do
         local fila = C_AuctionHouse.GetItemSearchResultInfo(itemKey, i)
         if fila and (fila.buyoutAmount or 0) > 0 and fila.quantity > 0
             and not fila.containsOwnerItem and not fila.containsAccountItem then
-            lotes[#lotes + 1] = { precio = fila.buyoutAmount / fila.quantity, cantidad = fila.quantity }
+            lotes[#lotes + 1] = { precio = fila.buyoutAmount, cantidad = fila.quantity }
         end
     end
     return lotes, C_AuctionHouse.HasFullItemSearchResults(itemKey)
@@ -56,39 +52,6 @@ end
 -- LA CUENTA
 -- ----------------------------------------------------------------------------
 
--- Qué comprar si cada objeto fabricado se vende por `venta`. `lotes` va de más
--- barato a más caro. Sin `unidades` si no compensa nada.
-local function Plan(venta, conversion, lotes, sueltos)
-    local gasta, saca = conversion.gasta, conversion.saca
-    local plan = { venta = venta, tope = (venta - Minimo()) * saca / gasta }
-    local unidades, coste, comprados = 0, 0, 0
-    for i, lote in ipairs(lotes) do
-        if lote.precio > plan.tope then break end
-        unidades, coste, comprados = unidades + lote.cantidad, coste + lote.precio * lote.cantidad, i
-    end
-    -- Los sueltos que no llegan para fabricar uno más se quitan de los más caros.
-    local quitar = sueltos and unidades % gasta or 0
-    for i = comprados, 1, -1 do
-        local n = math.min(quitar, lotes[i].cantidad)
-        unidades, coste, quitar = unidades - n, coste - n * lotes[i].precio, quitar - n
-    end
-    local ingresos = math.floor(unidades / gasta) * saca * venta
-    if unidades > 0 and ingresos > coste then
-        plan.unidades, plan.coste, plan.ganancia = unidades, coste, ingresos - coste
-    end
-    return plan
-end
-
--- ----------------------------------------------------------------------------
--- PANEL
--- ----------------------------------------------------------------------------
-
-local function Texto(plan, donde)
-    return ("%s (%s cada uno)\nCompra %s%d|r, hasta %s la unidad\nTe cuestan %s\nGanas %s%s|r"):format(
-        donde, JA.Dinero(plan.venta), VERDE, plan.unidades, JA.Dinero(plan.tope),
-        JA.Dinero(plan.coste), VERDE, JA.Dinero(plan.ganancia))
-end
-
 -- Lo que sacas por cada objeto fabricado: al vendedor y en subasta sin comisión.
 -- nil si el juego aún no lo ha cargado.
 local function Ventas(resultado)
@@ -97,15 +60,100 @@ local function Ventas(resultado)
     return vendedor, JA.PrecioSubasta(nil, resultado) * (1 - JA.COMISION)
 end
 
-local function Ajustar(titulo, partes)
+-- Lo que ganas comprando `unidades` que cuestan `coste` en total.
+local function Ganancia(unidades, coste, venta, conversion)
+    return math.floor(unidades / conversion.gasta) * conversion.saca * venta - coste
+end
+
+-- Un escalón por cada precio que deja dinero: si compras hasta ese precio, cuántos
+-- te llevas, qué ganas con el más caro y qué ganas en total.
+local function Escalones(lotes, venta, conversion)
+    local porMaterial = venta * conversion.saca / conversion.gasta
+    local lista, unidades, coste = {}, 0, 0
+    for i, lote in ipairs(lotes) do
+        if lote.precio >= porMaterial then break end
+        unidades, coste = unidades + lote.cantidad, coste + lote.precio * lote.cantidad
+        local siguiente = lotes[i + 1]
+        if not siguiente or siguiente.precio ~= lote.precio then
+            lista[#lista + 1] = { precio = lote.precio, unidades = unidades, cadaUno = porMaterial - lote.precio,
+                total = Ganancia(unidades, coste, venta, conversion) }
+        end
+    end
+    return lista
+end
+
+-- Con muchos precios se enseñan unos cuantos repartidos, siempre con el más barato
+-- y el más caro.
+local function Resumir(lista)
+    if #lista <= MAX_LINEAS then return lista end
+    local corta = {}
+    for i = 0, MAX_LINEAS - 1 do
+        corta[#corta + 1] = lista[1 + math.floor(i * (#lista - 1) / (MAX_LINEAS - 1) + 0.5)]
+    end
+    return corta
+end
+
+-- ----------------------------------------------------------------------------
+-- LO QUE VAS A COMPRAR
+-- ----------------------------------------------------------------------------
+
+-- Cuántas unidades tienes puestas en la ventana de compra, la del juego o la de
+-- Auctionator. nil si no se sabe.
+local function CantidadElegida()
+    local juego = AuctionHouseFrame and AuctionHouseFrame.CommoditiesBuyFrame
+    if juego and juego:IsVisible() and juego.BuyDisplay then
+        if juego.BuyDisplay:GetItemID() ~= actual.material then return nil end
+        return juego.BuyDisplay:GetQuantitySelected()
+    end
+    local otra = AuctionatorBuyCommodityFrame
+    if otra and otra:IsVisible() then
+        if type(otra.selectedQuantity) == "number" then return otra.selectedQuantity end
+        local caja = otra.DetailsContainer and otra.DetailsContainer.Quantity
+        if caja and caja.GetNumber then return caja:GetNumber() end
+    end
+    return pulsado and pulsado.material == actual.material and pulsado.cantidad or nil
+end
+
+-- Unidades, coste y precio más alto al comprar `cantidad`, de más barato a más caro.
+local function Compra(lotes, cantidad)
+    local unidades, coste, alto = 0, 0, 0
+    for _, lote in ipairs(lotes) do
+        local n = math.min(cantidad - unidades, lote.cantidad)
+        if n <= 0 then break end
+        unidades, coste, alto = unidades + n, coste + n * lote.precio, lote.precio
+    end
+    return unidades, coste, alto
+end
+
+-- ----------------------------------------------------------------------------
+-- PANEL
+-- ----------------------------------------------------------------------------
+
+-- "+40c" en verde o "-10c" en naranja.
+local function ConSigno(cobre)
+    if cobre >= 0 then return VERDE .. "+" .. JA.Dinero(cobre) .. "|r" end
+    return NARANJA .. "-" .. JA.Dinero(-cobre) .. "|r"
+end
+
+-- `columnas` es una lista de filas de cuatro textos, o nil.
+local function Ajustar(titulo, texto, columnas, pie)
     panel.titulo:SetText(titulo)
-    panel.texto:SetText(table.concat(partes, "\n\n"))
-    panel.minimo:SetText("Ganar al menos " .. JA.Dinero(Minimo()) .. " por cada uno")
-    panel:SetHeight(panel.titulo:GetStringHeight() + panel.texto:GetStringHeight() + 74)
+    panel.texto:SetText(texto)
+    for i, columna in ipairs(panel.columnas) do
+        local lineas = {}
+        for j, fila in ipairs(columnas or {}) do lineas[j] = fila[i] end
+        columna:SetText(table.concat(lineas, "\n"))
+    end
+    panel.pie:SetText(pie or "")
+    local tabla = columnas and panel.columnas[1]:GetStringHeight() or 0
+    panel.pie:ClearAllPoints()
+    panel.pie:SetPoint("TOPLEFT", panel.texto, "BOTTOMLEFT", 0, -20 - tabla)
+    panel:SetHeight(panel.titulo:GetStringHeight() + panel.texto:GetStringHeight() + tabla
+        + (pie and panel.pie:GetStringHeight() or 0) + 60)
     panel:Show()
 end
 
--- La lista de resultados: el más barato de cada material y tu tope.
+-- La lista de resultados: el más barato de cada material y lo que ganas con él.
 local function PintarResultados()
     local filas, falta = {}, false
     for material, precio in pairs(encontrados) do
@@ -113,8 +161,8 @@ local function PintarResultados()
         local vendedor, subasta
         if conversion then vendedor, subasta = Ventas(conversion.resultado) end
         if vendedor then
-            local tope = (math.max(vendedor, subasta) - Minimo()) * conversion.saca / conversion.gasta
-            filas[#filas + 1] = { material = material, precio = precio, tope = math.max(tope, 0) }
+            local ganas = math.max(vendedor, subasta) * conversion.saca / conversion.gasta - precio
+            filas[#filas + 1] = { material = material, precio = precio, ganas = ganas }
         elseif conversion then
             C_Item.RequestLoadItemDataByID(conversion.resultado)
             falta = true
@@ -124,21 +172,18 @@ local function PintarResultados()
         panel:Hide()
         return falta
     end
-    -- Primero los que más dejan por unidad.
     table.sort(filas, function(a, b)
-        local x, y = a.tope - a.precio, b.tope - b.precio
-        if x ~= y then return x > y end
+        if a.ganas ~= b.ganas then return a.ganas > b.ganas end
         return a.material < b.material
     end)
     local partes = {}
     for i = 1, math.min(#filas, MAX_LINEAS) do
         local f = filas[i]
-        local compensa = f.precio <= f.tope
-        partes[i] = ("%s\n%s%s|r desde %s, tu tope %s"):format(C_Item.GetItemNameByID(f.material) or "?",
-            compensa and VERDE or NARANJA, compensa and "Compensa" or "No compensa", JA.Dinero(f.precio), JA.Dinero(f.tope))
+        partes[i] = ("%s\n%s con el más barato (%s)"):format(C_Item.GetItemNameByID(f.material) or "?",
+            ConSigno(f.ganas), JA.Dinero(f.precio))
     end
-    partes[#partes + 1] = GRIS .. "Abre uno para ver cuántos comprar.|r"
-    Ajustar("Materiales para fabricar", partes)
+    Ajustar("Materiales para fabricar", table.concat(partes, "\n\n"), nil,
+        GRIS .. "Abre uno para ver cuánto ganas con cada precio.|r")
     return falta
 end
 
@@ -157,40 +202,58 @@ local function Pintar()
         panel:Hide()
         return
     end
-    local seguro = Plan(vendedor, conversion, actual.lotes, actual.sueltos)
-    local posible = subasta > vendedor and Plan(subasta, conversion, actual.lotes, actual.sueltos)
-
-    local partes = {}
-    if seguro.unidades then partes[#partes + 1] = Texto(seguro, "Al vendedor") end
-    if posible and posible.unidades then
-        partes[#partes + 1] = Texto(posible, "En subasta, si se venden")
-    end
-    local tope = math.max(seguro.tope, posible and posible.tope or 0)
-    if #actual.lotes == 0 then
-        partes[1] = "No hay ninguno a la venta."
-    elseif #partes == 0 then
-        partes[1] = ("%sNo compensa comprar.|r\nEl más barato: %s\nTu tope: %s"):format(
-            NARANJA, JA.Dinero(actual.lotes[1].precio), JA.Dinero(math.max(tope, 0)))
-    end
-    -- El juego entrega la lista por partes: puede haber más por debajo del tope.
-    if not actual.completa and #actual.lotes > 0 and actual.lotes[#actual.lotes].precio <= tope then
-        partes[#partes + 1] = GRIS .. "Puede haber más: baja en la lista para cargarlos.|r"
+    local titulo = ("%s > %s"):format(C_Item.GetItemNameByID(actual.material) or "?",
+        C_Item.GetItemNameByID(conversion.resultado) or "?")
+    local lotes = actual.lotes
+    if #lotes == 0 then
+        Ajustar(titulo, "No hay ninguno a la venta.")
+        return
     end
 
-    Ajustar(("%s > %s"):format(C_Item.GetItemNameByID(actual.material) or "?",
-        C_Item.GetItemNameByID(conversion.resultado) or "?"), partes)
+    -- El vendedor paga seguro. Solo si con él no ganas nada se cuenta la subasta.
+    local venta, donde = vendedor, "al vendedor"
+    local escalones = Escalones(lotes, venta, conversion)
+    if #escalones == 0 and subasta > vendedor then
+        venta, donde = subasta, "en subasta, si se vende"
+        escalones = Escalones(lotes, venta, conversion)
+    end
+    local texto = ("Cada uno: %s %s"):format(JA.Dinero(venta), donde)
+
+    actual.cantidad = CantidadElegida()
+    local unidades, coste, alto = Compra(lotes, actual.cantidad or 0)
+    if unidades > 1 then
+        texto = texto .. ("\n\nSi compras %d, hasta %s:\nTe cuestan %s\nCon el más caro: %s\nEn total: %s"):format(
+            unidades, JA.Dinero(alto), JA.Dinero(coste),
+            ConSigno(venta * conversion.saca / conversion.gasta - alto),
+            ConSigno(Ganancia(unidades, coste, venta, conversion)))
+    end
+
+    local pie = {}
+    local columnas
+    if #escalones == 0 then
+        texto = texto .. ("\n\n%sNo compensa comprar.|r El más barato: %s"):format(NARANJA, JA.Dinero(lotes[1].precio))
+    else
+        columnas = { { GRIS .. "Hasta|r", GRIS .. "Compras|r", GRIS .. "El más caro|r", GRIS .. "En total|r" } }
+        for _, e in ipairs(Resumir(escalones)) do
+            columnas[#columnas + 1] = { JA.Dinero(e.precio), tostring(e.unidades), ConSigno(e.cadaUno), ConSigno(e.total) }
+        end
+        -- El juego entrega la lista por partes: puede haber más que dejen dinero.
+        if not actual.completa and escalones[#escalones].precio == lotes[#lotes].precio then
+            pie[#pie + 1] = "Puede haber más: baja en la lista para cargarlos."
+        end
+    end
+    if venta == vendedor and subasta > vendedor then
+        pie[#pie + 1] = ("En subasta sacarías %s por cada uno, si se vende."):format(JA.Dinero(subasta))
+    end
+    Ajustar(titulo, texto, columnas, #pie > 0 and GRIS .. table.concat(pie, "\n") .. "|r" or nil)
 end
 
-local function BotonMinimo(signo, cambio)
-    local boton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    boton:SetSize(22, 20)
-    boton:SetText(signo)
-    boton:SetScript("OnClick", function()
-        CalculadoraCompraDB = CalculadoraCompraDB or {}
-        CalculadoraCompraDB.minimo = math.max(0, Minimo() + cambio)
-        Pintar()
-    end)
-    return boton
+local function CrearTexto(fuente, ancho)
+    local texto = panel:CreateFontString(nil, "ARTWORK", fuente)
+    texto:SetWidth(ancho)
+    texto:SetJustifyH("LEFT")
+    texto:SetSpacing(3)
+    return texto
 end
 
 local function CrearPanel()
@@ -202,7 +265,7 @@ local function CrearPanel()
         insets = { left = 3, right = 3, top = 3, bottom = 3 },
     })
     panel:SetBackdropColor(0.05, 0.05, 0.08, 0.95)
-    panel:SetWidth(270)
+    panel:SetWidth(ANCHO)
     if AuctionHouseFrame then
         panel:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 6, -20)
     else
@@ -215,25 +278,30 @@ local function CrearPanel()
     panel:RegisterForDrag("LeftButton")
     panel:SetScript("OnDragStart", panel.StartMoving)
     panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+    -- La cantidad cambia al pulsar un precio o escribirla: se mira unas veces por segundo.
+    local espera = 0
+    panel:SetScript("OnUpdate", function(_, pasado)
+        espera = espera + pasado
+        if espera < 0.2 then return end
+        espera = 0
+        if actual and CantidadElegida() ~= actual.cantidad then Pintar() end
+    end)
 
     local cerrar = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
     cerrar:SetPoint("TOPRIGHT", 0, 0)
 
-    panel.titulo = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    panel.titulo = CrearTexto("GameFontNormal", ANCHO - 50)
     panel.titulo:SetPoint("TOPLEFT", 12, -12)
-    panel.titulo:SetWidth(220)
-    panel.titulo:SetJustifyH("LEFT")
-    panel.texto = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    panel.texto = CrearTexto("GameFontHighlight", ANCHO - 24)
     panel.texto:SetPoint("TOPLEFT", panel.titulo, "BOTTOMLEFT", 0, -10)
-    panel.texto:SetWidth(246)
-    panel.texto:SetJustifyH("LEFT")
-    panel.texto:SetSpacing(3)
-
-    local menos, mas = BotonMinimo("-", -PASO), BotonMinimo("+", PASO)
-    menos:SetPoint("BOTTOMLEFT", 10, 10)
-    mas:SetPoint("LEFT", menos, "RIGHT", 2, 0)
-    panel.minimo = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    panel.minimo:SetPoint("LEFT", mas, "RIGHT", 6, 0)
+    panel.columnas = {}
+    local x = 0
+    for i, ancho in ipairs(COLUMNAS) do
+        panel.columnas[i] = CrearTexto("GameFontHighlightSmall", ancho)
+        panel.columnas[i]:SetPoint("TOPLEFT", panel.texto, "BOTTOMLEFT", x, -12)
+        x = x + ancho
+    end
+    panel.pie = CrearTexto("GameFontHighlightSmall", ANCHO - 24)
 end
 
 -- El nombre y el precio de lo que fabricas pueden tardar en llegar.
@@ -247,9 +315,9 @@ local function PintarCuandoCargue(esta, resultado, intentos)
     C_Timer.After(0.3, function() PintarCuandoCargue(esta, resultado, intentos - 1) end)
 end
 
-local function Mostrar(material, lotes, completa, sueltos)
+local function Mostrar(material, lotes, completa)
     table.sort(lotes, function(a, b) return a.precio < b.precio end)
-    local esta = { material = material, lotes = lotes, completa = completa, sueltos = sueltos }
+    local esta = { material = material, lotes = lotes, completa = completa }
     actual = esta
     local conversion = JA.Conversion(material)
     if not conversion then
@@ -297,9 +365,13 @@ eventos:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
 eventos:RegisterEvent("AUCTION_HOUSE_CLOSED")
 eventos:SetScript("OnEvent", function(_, evento, objeto)
     if evento == "AUCTION_HOUSE_CLOSED" then
-        actual = nil
+        actual, pulsado = nil, nil
         wipe(encontrados)
         if panel then panel:Hide() end
+        return
+    end
+    if evento == "COMMODITY_PURCHASE_SUCCEEDED" then
+        pulsado = nil
         return
     end
     ultimo = evento
@@ -310,10 +382,10 @@ eventos:SetScript("OnEvent", function(_, evento, objeto)
         AnadirResultados(objeto)
     elseif evento:find("^COMMODITY") then
         local lotes, completa = LeerSueltos(objeto)
-        Mostrar(objeto, lotes, completa, true)
+        Mostrar(objeto, lotes, completa)
     elseif objeto and objeto.itemID then
         local lotes, completa = LeerLotes(objeto)
-        Mostrar(objeto.itemID, lotes, completa, false)
+        Mostrar(objeto.itemID, lotes, completa)
     end
 end)
 
@@ -321,10 +393,16 @@ JA.AlCambiarConversiones(function()
     if panel and panel:IsShown() then Pintar() end
 end)
 
+-- Al dar a comprar se sabe la cantidad aunque la ventana sea de otro addon.
+hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(material, cantidad)
+    pulsado = { material = material, cantidad = cantidad }
+end)
+eventos:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED")
+
 -- Para saber qué falla si el panel no sale.
 SLASH_CALCULADORACOMPRA1 = "/compra"
 SlashCmdList["CALCULADORACOMPRA"] = function()
-    JA.Mensaje(("calculadora: último aviso %s, objeto %s, lotes %d, fabricas %s, panel %s"):format(ultimo,
-        tostring(actual and actual.material), actual and #actual.lotes or 0,
+    JA.Mensaje(("calculadora: último aviso %s, objeto %s, lotes %d, cantidad %s, fabricas %s, panel %s"):format(ultimo,
+        tostring(actual and actual.material), actual and #actual.lotes or 0, tostring(actual and actual.cantidad),
         tostring(actual and JA.Elegida(actual.material)), panel and (panel:IsVisible() and "visible" or "oculto") or "sin crear"))
 end

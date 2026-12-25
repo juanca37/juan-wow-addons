@@ -130,13 +130,13 @@ local function LeerSubastas()
     for i = 1, C_AuctionHouse.GetNumOwnedAuctions() do
         local info = C_AuctionHouse.GetOwnedAuctionInfo(i)
         if info then
-            -- Precio de la subasta entera, no por unidad.
-            local bruto = info.buyoutAmount or info.bidAmount or 0
-            local neto = JA.SinComision(bruto)
             if info.status == VENDIDA then
-                vendidas = vendidas + neto
+                -- Lo vendido viene con lo que ha pagado el comprador por todo.
+                vendidas = vendidas + JA.SinComision(info.bidAmount or info.buyoutAmount or 0)
             else
-                activas, n = activas + neto, n + 1
+                -- Lo que sigue a la venta viene con el precio de una unidad.
+                local unidad = info.buyoutAmount or info.bidAmount or 0
+                activas, n = activas + JA.SinComision(unidad * (info.quantity or 1)), n + 1
             end
         end
     end
