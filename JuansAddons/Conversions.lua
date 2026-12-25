@@ -301,8 +301,13 @@ end
 -- "1 Lingote de cobre y 1 Carbón", or how many materials when there are too many.
 function JA.OthersText(option)
     if #option.others > 3 then return ("otros %d materiales"):format(#option.others) end
+    return JA.ReagentsText(option.others)
+end
+
+-- { { itemID, count }, ... } as "1 Lingote de cobre y 1 Carbón".
+function JA.ReagentsText(reagents)
     local names = {}
-    for i, other in ipairs(option.others) do names[i] = ("%g %s"):format(other.count, JA.ItemName(other.itemID)) end
+    for i, reagent in ipairs(reagents) do names[i] = ("%g %s"):format(reagent.count, JA.ItemName(reagent.itemID)) end
     if #names > 1 then names[#names - 1] = names[#names - 1] .. " y " .. table.remove(names) end
     return table.concat(names, ", ")
 end
@@ -403,6 +408,70 @@ function JA.Combine(have)
         for itemID, units in pairs(best.taken) do have[itemID] = have[itemID] - units end
         batches[#batches + 1] = best
     end
+end
+
+local MIN_GAIN = 100 -- one silver: for less than that it is not worth a trip
+
+-- What you would have to buy to make as many of `result` as the materials you do
+-- have allow: { result, count, missing = { { itemID, count }, ... }, gain }. nil if
+-- you lack more materials than you have, or it would not pay off.
+local function MissingFor(result, have)
+    local recipe = JA.Recipe(result)
+    local available, held, lacking, crafts = {}, 0, 0, math.huge
+    for reagent, count in pairs(recipe.reagents) do
+        if not JA.VendorPrice(reagent) then
+            local source, uses = OnlyMaterial(reagent)
+            available[reagent] = (have[reagent] or 0) + (source and math.floor((have[source] or 0) / uses) or 0)
+            if available[reagent] >= count then
+                held = held + 1
+                crafts = math.min(crafts, math.floor(available[reagent] / count))
+            else
+                lacking = lacking + 1
+            end
+        end
+    end
+    if held == 0 or lacking == 0 or lacking > held then return nil end
+
+    local missing, cost, after = {}, 0, {}
+    for itemID, units in pairs(have) do after[itemID] = units end
+    for reagent, count in pairs(recipe.reagents) do
+        local units = count * crafts - (available[reagent] or 0)
+        if JA.VendorPrice(reagent) then
+            cost = cost + JA.VendorPrice(reagent) * count * crafts
+        elseif units > 0 then
+            local price = JA.AuctionPrice(nil, reagent)
+            if price <= 0 then return nil end
+            missing[#missing + 1] = { itemID = reagent, count = units }
+            cost = cost + price * units
+            after[reagent] = (after[reagent] or 0) + units
+        end
+    end
+    local unit, taken = UnitValue(result), Take(recipe, crafts, after)
+    if not unit or not taken then return nil end
+    -- What you already have could be sold instead; what you buy is paid above.
+    for _, item in ipairs(missing) do taken[item.itemID] = taken[item.itemID] - item.count end
+    for itemID, units in pairs(taken) do
+        local worth = JA.MaterialValue(itemID)
+        if not worth then return nil end
+        cost = cost + worth * units
+    end
+    local gain = unit * recipe.makes * crafts - cost
+    if gain < MIN_GAIN then return nil end
+    table.sort(missing, function(a, b) return a.itemID < b.itemID end)
+    return { result = result, count = recipe.makes * crafts, missing = missing, gain = gain }
+end
+
+-- Enabled recipes that only need a few more materials, the most profitable first.
+function JA.AlmostReady(have)
+    local list = {}
+    for _, result in ipairs(JA.Results()) do
+        if JA.IsRecipeEnabled(result) and not OnlyMaterial(result) then list[#list + 1] = MissingFor(result, have) end
+    end
+    table.sort(list, function(a, b)
+        if a.gain ~= b.gain then return a.gain > b.gain end
+        return a.result < b.result
+    end)
+    return list
 end
 
 -- ----------------------------------------------------------------------------

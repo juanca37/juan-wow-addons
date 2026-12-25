@@ -8,7 +8,8 @@ local LAST_BAG = NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4
 
 local buttons = {} -- [window] = button with the value
 local value = 0
-local bagValue = { missing = true, betterRaw = {}, batches = {} } -- what JA.BagValue returned last time
+local MAX_ALMOST = 3 -- recipes shown under "Te falta poco"
+local bagValue = { missing = true, betterRaw = {}, batches = {}, almost = {} } -- what JA.BagValue returned last time
 local pending = false
 local events = CreateFrame("Frame")
 local Refresh
@@ -211,6 +212,14 @@ local function OnEnter(self)
     for _, batch in ipairs(bagValue.batches) do
         GameTooltip:AddDoubleLine(("  %s x%d"):format(JA.ItemName(batch.result), batch.count), FullMoney(batch.value),
             0.7, 0.7, 0.7, 1, 1, 1)
+    end
+    if #bagValue.almost > 0 then
+        GameTooltip:AddLine("Te falta poco (comprándolo en la subasta):", 0.5, 0.8, 1)
+        for i = 1, math.min(#bagValue.almost, MAX_ALMOST) do
+            local recipe = bagValue.almost[i]
+            GameTooltip:AddDoubleLine(("  %s para %d %s"):format(JA.ReagentsText(recipe.missing), recipe.count,
+                JA.ItemName(recipe.result)), SignedMoney(recipe.gain, FullMoney), 1, 1, 1, 1, 1, 1)
+        end
     end
     if next(bagValue.betterRaw) then
         GameTooltip:AddLine("Ahora mismo se venden mejor sin fabricar:", 1, 0.5, 0.25)

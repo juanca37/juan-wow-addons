@@ -103,9 +103,10 @@ function JA.StackValue(info)
 end
 
 -- Value of several stacks together, also counting the recipes that take several
--- materials: { total, missing, hasCrafted, betterRaw, batches }.
+-- materials: { total, missing, hasCrafted, betterRaw, batches, almost }.
 -- missing: the game has not loaded something yet. betterRaw: { [itemID] = what you
--- lose by crafting instead of selling it raw }. batches: see JA.Combine.
+-- lose by crafting instead of selling it raw }. batches: see JA.Combine. almost: what
+-- could be made from the rest by buying a little more; see JA.AlmostReady.
 local function BagValue(stacks)
     local value = { total = 0, missing = false, hasCrafted = false, betterRaw = {} }
     local have = {}
@@ -125,6 +126,7 @@ local function BagValue(stacks)
     local notLoaded
     value.batches, notLoaded = JA.Combine(have)
     value.missing = value.missing or notLoaded
+    value.almost = JA.AlmostReady(have) -- Combine already took out what it used
     for _, batch in ipairs(value.batches) do value.total = value.total + batch.gain end
     return value
 end
