@@ -33,14 +33,13 @@ local function Advice(itemID, link)
     local note = ""
     local conversion = JA.Conversion(itemID)
     if conversion then
-        local unit, hasPrice = JA.UnitValue(conversion.result)
-        if not unit then return nil end
+        local crafted = conversion.value
+        if not crafted then return nil end
         local name = C_Item.GetItemNameByID(conversion.result) or "otra cosa"
-        local crafted = unit * conversion.makes / conversion.uses
         if crafted > math.max(vendor, auction) then
             return ICON_CRAFT, ("Mejor fabricar %s: %s (sin fabricar: %s)"):format(name,
                 JA.FormatMoney(crafted), JA.FormatMoney(math.max(vendor, auction)))
-        elseif hasPrice then
+        elseif conversion.hasPrice then
             note = (". Como %s: %s"):format(name, JA.FormatMoney(crafted))
         else
             note = (". Sin precio de subasta de %s"):format(name)

@@ -98,11 +98,10 @@ function JA.StackValue(info)
     local conversion = not info.isBound and JA.Conversion(info.itemID)
     if not conversion then return raw end
 
-    local unit, hasPrice = JA.UnitValue(conversion.result)
-    if not unit then return nil end
-    local crafted = unit * (info.stackCount or 1) * conversion.makes / conversion.uses
+    if not conversion.value then return nil end
+    local crafted = conversion.value * (info.stackCount or 1)
     -- Without an auction price for the result there is no comparison: use the higher.
-    if not hasPrice and crafted < raw then return raw end
+    if not conversion.hasPrice and crafted < raw then return raw end
     return crafted, raw
 end
 

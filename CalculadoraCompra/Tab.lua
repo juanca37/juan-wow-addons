@@ -44,9 +44,8 @@ local function Render(frame)
         local conversion = JA.Conversion(material)
         if conversion then
             local price = JA.AuctionPrice(nil, material)
-            local unit = JA.UnitValue(conversion.result)
             local line = { material = material, result = conversion.result, price = price > 0 and price or nil }
-            if line.price and unit then line.profit = unit * conversion.makes / conversion.uses - price end
+            if line.price and conversion.value then line.profit = conversion.value - price end
             lines[#lines + 1] = line
         end
     end

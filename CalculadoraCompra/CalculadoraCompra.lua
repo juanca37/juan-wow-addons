@@ -411,7 +411,8 @@ events:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED")
 -- Helps find out what is wrong when the panel does not show up.
 SLASH_CALCULADORACOMPRA1 = "/compra"
 SlashCmdList["CALCULADORACOMPRA"] = function()
+    local conversion = current and JA.Conversion(current.material)
     JA.Print(("calculadora: último aviso %s, objeto %s, lotes %d, cantidad %s, fabricas %s, panel %s"):format(lastEvent,
         tostring(current and current.material), current and #current.listings or 0, tostring(current and current.quantity),
-        tostring(current and JA.ChosenResult(current.material)), panel and (panel:IsVisible() and "visible" or "oculto") or "sin crear"))
+        tostring(conversion and conversion.result), panel and (panel:IsVisible() and "visible" or "oculto") or "sin crear"))
 end

@@ -64,23 +64,12 @@ end
 -- The material an item is made from and how much each one uses. A material sold
 -- raw uses itself. nil if it is not tracked.
 function H.SourceMaterial(itemID)
-    local direct, candidate, ratio
-    for _, material in ipairs(JA.Materials()) do
-        local recipe = JA.OptionsFor(material)[itemID]
-        if recipe and (not candidate or JA.ChosenResult(material) == itemID) then
-            candidate, ratio = material, recipe.uses / recipe.makes
-        end
-        direct = direct or material == itemID
+    local recipe = JA.Recipe(itemID)
+    if recipe then
+        local material, uses = next(recipe.reagents)
+        return material, uses / recipe.makes
     end
-    if candidate then return candidate, ratio end
-    if direct then return itemID, 1 end
-end
-
-function H.IsMaterial(itemID)
-    for _, material in ipairs(JA.Materials()) do
-        if material == itemID then return true end
-    end
-    return false
+    if JA.IsMaterial(itemID) then return itemID, 1 end
 end
 
 -- ----------------------------------------------------------------------------

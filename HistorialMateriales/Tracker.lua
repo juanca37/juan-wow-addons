@@ -14,7 +14,7 @@ local purchase -- { material, n, cost } waiting to be completed
 
 hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function() quotedTotal = nil end)
 hooksecurefunc(C_AuctionHouse, "ConfirmCommoditiesPurchase", function(itemID, n)
-    purchase = quotedTotal and H.IsMaterial(itemID) and { material = itemID, n = n, cost = quotedTotal } or nil
+    purchase = quotedTotal and JuansAddons.IsMaterial(itemID) and { material = itemID, n = n, cost = quotedTotal } or nil
 end)
 
 -- ----------------------------------------------------------------------------
@@ -85,8 +85,8 @@ local mailSale -- { itemID, n, income, money, expires } waiting for the gold to 
 local function FindByName(name)
     for _, material in ipairs(JuansAddons.Materials()) do
         if C_Item.GetItemNameByID(material) == name then return material end
-        for result in pairs(JuansAddons.OptionsFor(material)) do
-            if C_Item.GetItemNameByID(result) == name then return result end
+        for _, option in ipairs(JuansAddons.Options(material)) do
+            if C_Item.GetItemNameByID(option.result) == name then return option.result end
         end
     end
 end
@@ -142,7 +142,7 @@ local function OnLoot(text)
     local link, n = text:match(LOOT_MULTIPLE)
     if not link then link, n = text:match(LOOT_SINGLE), 1 end
     local itemID = link and tonumber(link:match("item:(%d+)"))
-    if itemID and H.IsMaterial(itemID) then H.RecordFree(itemID, tonumber(n)) end
+    if itemID and JuansAddons.IsMaterial(itemID) then H.RecordFree(itemID, tonumber(n)) end
 end
 
 -- The first time a material is tracked, whatever you already carry has no cost.

@@ -1,66 +1,87 @@
--- Recipes tab: what you craft with each material.
+-- Recipes tab: every material with the recipes you know, and a check on each one.
 
 local JA = JuansAddons
 
--- Moves to the next option; after the last one comes "Vender en bruto" (sell raw).
-local function NextOption(material)
-    local results = {}
-    for result in pairs(JA.OptionsFor(material)) do results[#results + 1] = result end
-    table.sort(results)
-    local current = JA.ChosenResult(material)
-    if not current then return results[1] end
-    for i, result in ipairs(results) do
-        if result == current then return results[i + 1] end
-    end
-end
+local ROW_HEIGHT = 24
+local MANY = 6 -- materials with more recipes than this start collapsed
 
--- "3s 10c > 4s", green if crafting wins and orange if it loses.
-local function CompareValues(material, conversion)
-    local raw = JA.UnitValue(material)
-    if not raw then return "" end
-    if not conversion then return JA.FormatMoney(raw) end
-    local unit = JA.UnitValue(conversion.result)
-    if not unit then return "" end
-    local crafted = unit * conversion.makes / conversion.uses
-    return ("%s > %s%s|r"):format(JA.FormatMoney(raw), crafted >= raw and "|cff40ff40" or "|cffff8040", JA.FormatMoney(crafted))
+local toggled = {} -- [material] = true if you clicked it to change how it starts
+
+local function IsExpanded(material, options)
+    return (#options <= MANY) ~= (toggled[material] or false)
 end
 
 local function CreateRow(parent)
-    local row = CreateFrame("Frame", nil, parent)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(22, 22)
-    row.icon:SetPoint("LEFT")
-    row.name = JA.CreateText(row, "GameFontHighlight", 30, nil, 160)
-    row.button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-    row.button:SetSize(210, 22)
-    row.button:SetPoint("LEFT", 194, 0)
-    row.button:SetScript("OnClick", function()
-        JA.ChooseResult(row.material, NextOption(row.material))
+    row.icon:SetSize(20, 20)
+    row.icon:SetPoint("LEFT", 14, 0)
+    row.sign = JA.CreateText(row, "GameFontNormal", 0)
+    row.name = JA.CreateText(row, "GameFontNormal", 40, nil, 300)
+    row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+    row.check:SetSize(24, 24)
+    row.check:SetPoint("LEFT", 36, 0)
+    row.recipe = JA.CreateText(row, "GameFontHighlight", 66, nil, 330)
+    row.value = JA.CreateText(row, "GameFontHighlightSmall", 400, nil, 160)
+
+    -- Clicking a recipe anywhere on its line works too.
+    local function OnClick()
+        if row.result then
+            JA.SetRecipeEnabled(row.result, not JA.IsRecipeEnabled(row.result))
+        else
+            toggled[row.material] = not toggled[row.material] or nil
+        end
         JA.RefreshTab("recipes")
-    end)
-    row.value = JA.CreateText(row, "GameFontHighlightSmall", 412)
+    end
+    row:SetScript("OnClick", OnClick)
+    row.check:SetScript("OnClick", OnClick)
     return row
 end
 
-local function FillRow(row, material)
-    row.material = material
-    local conversion = JA.Conversion(material)
-    row.icon:SetTexture(C_Item.GetItemIconByID(material))
-    row.name:SetText(JA.ItemName(material))
-    if conversion then
-        row.button:SetText(("%s (%d por %d)"):format(JA.ItemName(conversion.result), conversion.makes, conversion.uses))
-    else
-        row.button:SetText("Vender en bruto")
+local function FillMaterial(row, line)
+    row.icon:SetTexture(C_Item.GetItemIconByID(line.material))
+    row.sign:SetText(line.expanded and "-" or "+")
+    row.name:SetText(JA.ItemName(line.material))
+    row.value:SetText(line.raw and "en bruto: " .. JA.FormatMoney(line.raw) or "")
+end
+
+local function FillRecipe(row, line)
+    local option = line.option
+    row.check:SetChecked(option.enabled)
+    local text = JA.ItemName(option.result)
+    if option.makes ~= 1 or option.uses ~= 1 then
+        text = ("%s (%d por %d)"):format(text, option.makes, option.uses)
     end
-    row.value:SetText(CompareValues(material, conversion))
+    row.recipe:SetText(option.enabled and text or "|cff909090" .. text .. "|r")
+    local value = ""
+    if option.value then
+        local color = option.value >= (line.raw or 0) and "|cff40ff40" or "|cffff8040"
+        value = color .. JA.FormatMoney(option.value) .. "|r"
+        if line.best then value = value .. "  < cuenta esta" end
+    end
+    row.value:SetText(value)
+end
+
+local function FillRow(row, line)
+    row.material, row.result = line.material, line.option and line.option.result
+    local isRecipe = line.option ~= nil
+    row.icon:SetShown(not isRecipe)
+    row.sign:SetShown(not isRecipe)
+    row.name:SetShown(not isRecipe)
+    row.check:SetShown(isRecipe)
+    row.recipe:SetShown(isRecipe)
+    if isRecipe then FillRecipe(row, line) else FillMaterial(row, line) end
 end
 
 local function Create(frame)
     local help = JA.CreateText(frame, "GameFontHighlightSmall", 0, 0, JA.CONTENT_WIDTH)
-    help:SetText("El valor de la bolsa cuenta cada material como lo que haces con él. Pulsa el botón para cambiarlo. "
-        .. "Abre la ventana de una profesión para que aparezcan aquí tus recetas de un solo material.")
-    frame.list = JA.CreateList(frame, 30, CreateRow, FillRow)
-    frame.list.scroll:SetPoint("TOPLEFT", 0, -34)
+    help:SetText("Marca lo que fabricas con cada material. Si marcas varias recetas cuenta la que más da; "
+        .. "si no marcas ninguna, el material cuenta en bruto. Las cifras son lo que sacas por cada unidad.\n"
+        .. "Abre la ventana de una profesión para que aparezcan aquí las recetas que te sabes.")
+    help:SetSpacing(2)
+    frame.list = JA.CreateList(frame, ROW_HEIGHT, CreateRow, FillRow)
+    frame.list.scroll:SetPoint("TOPLEFT", 0, -50)
     frame.list.scroll:SetPoint("BOTTOMRIGHT", -24, 0)
 end
 
@@ -71,7 +92,23 @@ local function Render(frame)
         if x ~= y then return x < y end
         return a < b
     end)
-    frame.list:SetLines(materials)
+    local lines = {}
+    for _, material in ipairs(materials) do
+        local options = JA.Options(material)
+        local raw = JA.UnitValue(material)
+        local expanded = IsExpanded(material, options)
+        lines[#lines + 1] = { material = material, raw = raw, expanded = expanded }
+        local enabled = 0
+        for _, option in ipairs(options) do
+            if option.enabled then enabled = enabled + 1 end
+        end
+        local best = JA.Conversion(material)
+        for _, option in ipairs(expanded and options or {}) do
+            lines[#lines + 1] = { material = material, option = option, raw = raw,
+                best = enabled > 1 and option.result == best.result }
+        end
+    end
+    frame.list:SetLines(lines)
 end
 
 JA.AddTab("recipes", "Recetas", 1, Create, Render)
