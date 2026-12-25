@@ -148,8 +148,9 @@ local function Ajustar(titulo, texto, columnas, pie)
     local tabla = columnas and panel.columnas[1]:GetStringHeight() or 0
     panel.pie:ClearAllPoints()
     panel.pie:SetPoint("TOPLEFT", panel.texto, "BOTTOMLEFT", 0, -20 - tabla)
+    local boton = panel.historial and 26 or 0
     panel:SetHeight(panel.titulo:GetStringHeight() + panel.texto:GetStringHeight() + tabla
-        + (pie and panel.pie:GetStringHeight() or 0) + 60)
+        + (pie and panel.pie:GetStringHeight() or 0) + 60 + boton)
     panel:Show()
 end
 
@@ -229,6 +230,13 @@ local function Pintar()
     end
 
     local pie = {}
+    local historial = JA.Historial
+    if historial then
+        local precio, cuantos, t = historial.UltimaCompra(actual.material)
+        if precio then
+            pie[1] = ("Tu última compra: %d a %s (%s)"):format(cuantos, JA.Dinero(precio), historial.NombreDia(t):lower())
+        end
+    end
     local columnas
     if #escalones == 0 then
         texto = texto .. ("\n\n%sNo compensa comprar.|r El más barato: %s"):format(NARANJA, JA.Dinero(lotes[1].precio))
@@ -302,6 +310,13 @@ local function CrearPanel()
         x = x + ancho
     end
     panel.pie = CrearTexto("GameFontHighlightSmall", ANCHO - 24)
+    if JA.Historial then
+        panel.historial = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+        panel.historial:SetSize(90, 22)
+        panel.historial:SetPoint("BOTTOMRIGHT", -10, 10)
+        panel.historial:SetText("Historial")
+        panel.historial:SetScript("OnClick", function() JA.Historial.Abrir(actual and actual.material) end)
+    end
 end
 
 -- El nombre y el precio de lo que fabricas pueden tardar en llegar.

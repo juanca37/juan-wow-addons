@@ -16,6 +16,8 @@ Por comprobar en el juego: que lo vendido por cobrar se lea con el importe enter
 
 **Dónde Vender (idea 2):** marcas en la pestaña Venta de Auctionator. Por probar en el juego.
 
+**Historial de Materiales (idea 6):** compras, ventas y ganancia de cada material con `/historial`. Lo picado y lo que ya tenía van aparte y sin coste. Por probar en el juego.
+
 **Pieza común:** el cálculo del valor está en `JuansAddons`, para que todos den la misma cifra.
 
 ## 2. Vender de golpe lo del vendedor
@@ -28,13 +30,6 @@ La primera versión ya está: cada material cuenta como lo que se fabrica con é
 
 - Elegir sola la receta que más valga.
 - Recetas con varios materiales (bronce, acero), sin contar lo mismo dos veces y restando lo que se compra al vendedor.
-
-## 6. Historial de compras y ventas
-
-A qué precio compra cada material (hierro, paño, seda), a qué precio vende lo que fabrica con él, y cuánto gana. Verlo dentro del juego, por día y por tanda.
-
-- Journalator ya apunta compras y ventas en Forever, pero no une el material con lo que se fabrica con él.
-- Por decidir: qué coste tiene el mineral que pica él mismo.
 
 ## Propuestas sin decidir
 

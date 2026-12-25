@@ -11,6 +11,7 @@ Addons para World of Warcraft: Forever. Van todos en el mismo paquete y cada uno
 | **Correo Con Hueco** | "Abrir todo" deja siempre un hueco libre en la bolsa. |
 | **Calculadora de Compra** | Al mirar un material en la subasta dice cuánto ganas fabricando con él, según hasta qué precio compres. |
 | **Dónde Vender** | En la pestaña Venta de Auctionator marca lo que más renta con cada objeto: vendedor, subasta o fabricar. El tooltip dice los precios. |
+| **Historial de Materiales** | A qué precio compraste cada material, a cuánto vendiste lo que hiciste con él y cuánto ganaste. Se abre con `/historial`. |
 
 Los precios de subasta salen de Auctionator.
 
