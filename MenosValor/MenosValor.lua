@@ -27,6 +27,7 @@ end
 
 -- Why the auction price of a stack does not count, or "".
 local function Reason(info)
+    if info.quality == JA.POOR_QUALITY then return " al vendedor (es gris, la subasta no cuenta)" end
     if info.isBound then return " al vendedor (está ligado)" end
     return ""
 end

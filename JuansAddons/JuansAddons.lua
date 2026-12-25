@@ -8,6 +8,7 @@ local JA = JuansAddons
 
 JA.AUCTION_CUT = 0.05 -- auction house cut taken from the sale price
 
+JA.POOR_QUALITY = 0
 local BAG_FRAMES = { "ContainerFrameCombinedBags", "ContainerFrame1" }
 local ADDONS = {
     "MejorValorBolsa", "MenosValor", "MoverTodo", "CorreoConHueco", "CalculadoraCompra", "DondeVender",
@@ -81,20 +82,20 @@ local function RawValue(info)
         return nil
     end
     local best = vendor * quantity
-    if not info.isBound then
+    if not info.isBound and info.quality ~= JA.POOR_QUALITY then
         best = math.max(best, JA.AfterCut(JA.AuctionPrice(info.hyperlink, info.itemID) * quantity))
     end
     return best
 end
 
--- Value of a stack. Soulbound items use the vendor price, and materials
+-- Value of a stack. Soulbound and grey items use the vendor price, and materials
 -- with an enabled recipe (Conversions.lua) are worth what is crafted with them.
 -- The second value, only if crafted, is what it would be worth raw.
 -- Returns nil if the game has not loaded some item yet.
 function JA.StackValue(info)
     local raw = RawValue(info)
     if not raw then return nil end
-    if info.isBound or not JA.IsMaterial(info.itemID) then return raw end
+    if info.isBound or info.quality == JA.POOR_QUALITY or not JA.IsMaterial(info.itemID) then return raw end
     local value, unitRaw = JA.MaterialValue(info.itemID, info.hyperlink)
     if not value then return nil end
     if not unitRaw then return raw end
@@ -118,7 +119,7 @@ local function BagValue(stacks)
                 value.betterRaw[info.itemID] = (value.betterRaw[info.itemID] or 0) + raw - best
             end
         end
-        if not info.isBound and JA.IsMaterial(info.itemID) then
+        if not info.isBound and info.quality ~= JA.POOR_QUALITY and JA.IsMaterial(info.itemID) then
             have[info.itemID] = (have[info.itemID] or 0) + (info.stackCount or 1)
         end
     end
