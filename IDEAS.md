@@ -28,10 +28,10 @@ Cada material sale con las recetas que el personaje se sabe y una casilla en cad
 
 Bronce, acero y demás. Lo que llevas en la bolsa se reparte sin contar nada dos veces, y lo que sobra cuenta suelto.
 
-## 5. Historial de aventuras
+## Limpieza
 
-Cuánto ganó en cada una y por hora, con la zona, para comparar sitios y negocios.
+Después de usarlos unos días: ver qué addons usa de verdad, y quitar o juntar el resto.
 
 ## Descartadas
 
-Vender de golpe lo del vendedor, aviso de Revancha, objetivo de oro, aviso de bolsa casi llena y aviso de ventas.
+Vender de golpe lo del vendedor, historial de aventuras, aviso de Revancha, objetivo de oro, aviso de bolsa casi llena y aviso de ventas.
