@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Juan's Addons
+## Notes: Pieza común de los addons de Juan. Tiene que estar activada para que funcionen los demás.
+## Version: @version@
+## Category: Juan's Addons
+## Group: JuansAddons
+## OptionalDeps: Auctionator
+
+JuansAddons.lua

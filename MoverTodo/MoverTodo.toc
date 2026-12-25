@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Mover Todo
+## Notes: Mayús + clic derecho en un objeto mueve todos sus montones: al vendedor, al banco o al correo.
+## Version: @version@
+## Category: Juan's Addons
+## Group: JuansAddons
+## Dependencies: JuansAddons
+
+MoverTodo.lua

@@ -3,12 +3,8 @@
 -- comisión ya restada (precios de Auctionator). Los ligados y los grises van a
 -- precio de vendedor. Solo lee: no vende, no mueve y no borra nada.
 
-local NOMBRE = "MejorValorBolsa"
-local COMISION = 0.05 -- comisión de la casa de subastas sobre el precio de venta
-local GRIS = 0
+local JA = JuansAddons
 local ULTIMA_BOLSA = NUM_TOTAL_EQUIPPED_BAG_SLOTS or 4
-local VENTANAS = { "ContainerFrameCombinedBags", "ContainerFrame1" }
-local OTRAS_BOLSAS = { "Baganator", "Bagnon", "BetterBags", "AdiBags", "ArkInventory", "VoidBags" }
 
 local botones = {}     -- [ventana] = botón con la cifra
 local valor = 0
@@ -21,39 +17,6 @@ local Actualizar
 -- CÁLCULO
 -- ----------------------------------------------------------------------------
 
-local function API()
-    return Auctionator and Auctionator.API and Auctionator.API.v1
-end
-
--- Precio por unidad en Auctionator, o 0 si no lo tiene.
-local function PrecioSubasta(link, itemID)
-    local api = API()
-    if not api then return 0 end
-    local ok, precio
-    if link and not (issecretvalue and issecretvalue(link)) then
-        ok, precio = pcall(api.GetAuctionPriceByItemLink, NOMBRE, link)
-    else
-        ok, precio = pcall(api.GetAuctionPriceByItemID, NOMBRE, itemID)
-    end
-    return ok and type(precio) == "number" and precio or 0
-end
-
--- Lo que más te dan por un montón, o nil si el juego aún no ha cargado el objeto.
-local function ValorMonton(info)
-    local cantidad = info.stackCount or 1
-    local vendedor = select(11, C_Item.GetItemInfo(info.itemID))
-    if not vendedor then
-        C_Item.RequestLoadItemDataByID(info.itemID)
-        return nil
-    end
-    local mejor = vendedor * cantidad
-    if not info.isBound and info.quality ~= GRIS then
-        local bruto = PrecioSubasta(info.hyperlink, info.itemID) * cantidad
-        mejor = math.max(mejor, bruto - math.ceil(bruto * COMISION))
-    end
-    return mejor
-end
-
 local function Calcular()
     local total = 0
     faltanDatos = false
@@ -61,7 +24,7 @@ local function Calcular()
         for hueco = 1, C_Container.GetContainerNumSlots(bolsa) do
             local info = C_Container.GetContainerItemInfo(bolsa, hueco)
             if info then
-                local mejor = ValorMonton(info)
+                local mejor = JA.ValorMonton(info)
                 if mejor then total = total + mejor else faltanDatos = true end
             end
         end
@@ -160,7 +123,7 @@ local function LeerSubastas()
         if info then
             -- Precio de la subasta entera, no por unidad.
             local bruto = info.buyoutAmount or info.bidAmount or 0
-            local neto = bruto - math.ceil(bruto * COMISION)
+            local neto = JA.SinComision(bruto)
             if info.status == VENDIDA then
                 vendidas = vendidas + neto
             else
@@ -240,13 +203,13 @@ local function AlEntrar(self)
         if s.vendidas > 0 then
             GameTooltip:AddDoubleLine("Vendido, por cobrar", Entero(s.vendidas), 1, 0.82, 0, 1, 1, 1)
         end
-        GameTooltip:AddDoubleLine("Total", Entero(valor + GetMoney() + s.activas + s.vendidas), 0.25, 1, 0.25, 0.25, 1, 0.25)
+        GameTooltip:AddDoubleLine(s.activas > 0 and "Total (si se vende todo)" or "Total", Entero(valor + GetMoney() + s.activas + s.vendidas), 0.25, 1, 0.25, 0.25, 1, 0.25)
         GameTooltip:AddLine("Subastas vistas " .. Hace(s.visto), 0.7, 0.7, 0.7)
     else
         GameTooltip:AddDoubleLine("Total", Entero(valor + GetMoney()), 0.25, 1, 0.25, 0.25, 1, 0.25)
         GameTooltip:AddLine("Abre la subasta para contar lo que tienes puesto", 0.7, 0.7, 0.7)
     end
-    if not API() then
+    if not JA.Auctionator() then
         GameTooltip:AddLine("Sin Auctionator: solo precios de vendedor", 1, 0.4, 0.4)
     end
     GameTooltip:AddLine(" ")
@@ -280,24 +243,15 @@ local function CrearBoton(nombre, padre)
     return boton
 end
 
-local function UsaOtrasBolsas()
-    for _, nombre in ipairs(OTRAS_BOLSAS) do
-        if C_AddOns.IsAddOnLoaded(nombre) then return true end
-    end
-    return false
-end
-
 local function BuscarBolsas()
-    if not UsaOtrasBolsas() then
-        for _, nombre in ipairs(VENTANAS) do
-            local ventana = _G[nombre]
-            local dinero = ventana and (_G[nombre .. "MoneyFrame"] or ventana.MoneyFrame)
-            if dinero and not botones[ventana] then
-                local boton = CrearBoton(nil, ventana)
-                boton:SetPoint("LEFT", dinero, "LEFT", 8, 0)
-                boton:SetFrameLevel(dinero:GetFrameLevel() + 1)
-                botones[ventana] = boton
-            end
+    -- El botón de Menos Valor va a la izquierda de la cifra.
+    local margen = C_AddOns.IsAddOnLoaded("MenosValor") and 25 or 8
+    for _, bolsa in ipairs(JA.VentanasBolsa()) do
+        if not botones[bolsa.ventana] then
+            local boton = CrearBoton(nil, bolsa.ventana)
+            boton:SetPoint("LEFT", bolsa.dinero, "LEFT", margen, 0)
+            boton:SetFrameLevel(bolsa.dinero:GetFrameLevel() + 1)
+            botones[bolsa.ventana] = boton
         end
     end
     -- Sin las bolsas de Blizzard: cifra suelta que se mueve arrastrándola.
@@ -342,9 +296,9 @@ local function Iniciar()
     MejorValorBolsaAventura = MejorValorBolsaAventura or {}
     reloj = GetTime()
     BuscarBolsas()
-    local api = API()
+    local api = JA.Auctionator()
     if api and api.RegisterForDBUpdate then
-        pcall(api.RegisterForDBUpdate, NOMBRE, Pedir) -- tras escanear la subasta
+        pcall(api.RegisterForDBUpdate, "MejorValorBolsa", Pedir) -- tras escanear la subasta
     end
     eventos:RegisterEvent("PLAYER_ENTERING_WORLD")
     eventos:RegisterEvent("BAG_UPDATE_DELAYED")

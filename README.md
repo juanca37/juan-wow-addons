@@ -4,7 +4,13 @@ Addons para World of Warcraft: Forever. Van todos en el mismo paquete y cada uno
 
 | Addon | Qué hace |
 |---|---|
-| **Mejor Valor Bolsa** | Cuánto vale lo que llevas, cuánto ganas en cada aventura y lo que tienes en la subasta. Usa los precios de Auctionator. |
+| **Juan's Addons** | La pieza común. Tiene que estar activada para que funcionen los demás. |
+| **Mejor Valor Bolsa** | Cuánto vale lo que llevas, cuánto ganas en cada aventura y lo que tienes en la subasta. |
+| **Menos Valor** | Un botón en la bolsa que marca el montón que menos vale. |
+| **Mover Todo** | Mayús + clic derecho mueve todos los montones de un objeto: al vendedor, al banco o al correo. |
+| **Correo Con Hueco** | "Abrir todo" deja siempre un hueco libre en la bolsa. |
+
+Los precios de subasta salen de Auctionator.
 
 Las ideas pendientes están en [IDEAS.md](IDEAS.md).
 
@@ -12,14 +18,14 @@ Las ideas pendientes están en [IDEAS.md](IDEAS.md).
 
 1. Instala [WowUp](https://wowup.io), la versión normal. La que se llama WowUp-CF incluye CurseForge y no hace falta.
 2. Elige **World of Warcraft: Forever** como cliente.
-3. En la pestaña de buscar addons, pulsa **Instalar desde URL** y pega `https://github.com/juanca37/wow-addons`.
+3. En la pestaña de buscar addons, pulsa **Instalar desde URL** y pega `https://github.com/juanca37/juan-wow-addons`.
 4. Si WowUp reconoce addons que ya llevas con CurseForge, márcalos como ignorados para que no los actualicen los dos programas.
 
 Antes de instalarlo por primera vez, borra la carpeta `MejorValorBolsa` que hubieras copiado a mano. Tus datos no se pierden: el juego los guarda en otro sitio.
 
 ## Instalar a mano
 
-Descarga el zip de la [última versión](https://github.com/juanca37/wow-addons/releases/latest) y copia las carpetas de dentro en `_forever_\Interface\AddOns`.
+Descarga el zip de la [última versión](https://github.com/juanca37/juan-wow-addons/releases/latest) y copia las carpetas de dentro en `_forever_\Interface\AddOns`.
 
 ## Publicar una versión
 

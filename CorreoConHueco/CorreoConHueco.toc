@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Correo Con Hueco
+## Notes: Al pulsar Abrir todo en el buzón deja siempre un hueco libre en la bolsa.
+## Version: @version@
+## Category: Juan's Addons
+## Group: JuansAddons
+## Dependencies: JuansAddons
+
+CorreoConHueco.lua

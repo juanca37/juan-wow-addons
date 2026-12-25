@@ -1,8 +1,6 @@
 # Los addons de Juan: ideas
 
-Un solo repo privado (`wow-addons`) con varios addons para WoW Forever. Cada uno es una carpeta y se activa o desactiva por separado en Accesorios. Se publica con un tag y WowUp lo instala.
-
-**Orden:** primero el repo y WowUp, luego refinar las ideas y después programar.
+Un solo repo (`juan-wow-addons`) con varios addons para WoW Forever. Cada uno es una carpeta y se activa o desactiva por separado en Accesorios. Se publica al cambiar `VERSION` y WowUp lo instala.
 
 ## Hecho
 
@@ -10,11 +8,9 @@ Un solo repo privado (`wow-addons`) con varios addons para WoW Forever. Cada uno
 
 Por comprobar en el juego: que los montones en subasta se lean con el precio entero y no por unidad.
 
-## 1. Marcar lo que menos vale
+**Menos Valor** (idea 1), **Mover Todo** (idea 4) y **Correo Con Hueco** (idea 5). Por probar en el juego.
 
-Un botón que marca en la bolsa el montón más barato, para cuando se llena. Addon aparte.
-
-- Ya está programado, pero dentro de Mejor Valor Bolsa 3.2.0. Falta separarlo.
+**Pieza común:** el cálculo del valor está en `JuansAddons`, para que todos den la misma cifra.
 
 ## 2. Qué vender en subasta y qué al vendedor
 
@@ -44,20 +40,3 @@ Mejora de Mejor Valor Bolsa. El paño mágico cuenta como venda y el mineral com
 - Restar lo que haya que comprar al vendedor para fabricarlo.
 - Al comprar paño, la cifra sube al momento, aunque la ganancia aún no esté cobrada.
 - Paño comprado antes de empezar la aventura: ya cuenta como venda desde el inicio, así que hacer y vender las vendas durante la aventura no suma nada.
-
-## 4. Vender de golpe todos los montones de un objeto
-
-Para vender las vendas al vendedor con un solo clic.
-
-- De momento: **Move 'em All** (CurseForge), con Shift + clic derecho.
-- Hacerlo en nuestros addons solo si es sencillo. Si se complica, nos quedamos con ese.
-
-## 5. Recoger el correo sin llenar la bolsa
-
-Dejar siempre 1 hueco libre al sacar las compras de la subasta, para poder craftear.
-
-- Ya existe para Forever: **Parcel** (código en GitHub) y **Ultimate Postal** dejan elegir los huecos libres. No hace falta programarlo.
-
-## Decisión pendiente
-
-Las ideas 1, 2 y 3 usan el mismo cálculo de valor. Conviene sacarlo a una pieza común para que los tres addons den siempre la misma cifra.

@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Menos Valor
+## Notes: Un botón en la bolsa que marca el montón que menos vale, para hacer sitio.
+## Version: @version@
+## Category: Juan's Addons
+## Group: JuansAddons
+## Dependencies: JuansAddons
+
+MenosValor.lua

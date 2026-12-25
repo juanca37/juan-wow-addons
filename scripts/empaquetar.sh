@@ -5,7 +5,7 @@ set -euo pipefail
 
 version="${1:?Falta la versión, por ejemplo v3.1.0}"
 cd "$(dirname "$0")/.."
-zip_name="wow-addons-${version}-forever.zip"
+zip_name="juan-wow-addons-${version}-forever.zip"
 
 rm -rf dist
 mkdir -p dist/tmp
