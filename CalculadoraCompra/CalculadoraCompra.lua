@@ -11,6 +11,7 @@ local JA = JuansAddons
 local INTENTOS = 10
 local MAX_LINEAS = 10
 local ANCHO = 360
+local TANDAS = { 1, 10, 20, 50, 100 } -- cuántos fabricar cuando se pierde dinero
 local COLUMNAS = { 75, 60, 85, 115 }
 local VERDE, NARANJA, GRIS = "|cff40ff40", "|cffff8040", "|cffb0b0b0"
 
@@ -123,6 +124,22 @@ local function Compra(lotes, cantidad)
         unidades, coste, alto = unidades + n, coste + n * lote.precio, lote.precio
     end
     return unidades, coste, alto
+end
+
+-- Cuando no se gana nada, lo que cuesta fabricar unos cuantos para subir la
+-- profesión: una fila por tanda, hasta donde haya material a la venta.
+local function Perdidas(lotes, venta, conversion)
+    local hay = 0
+    for _, lote in ipairs(lotes) do hay = hay + lote.cantidad end
+    local filas = {}
+    for _, veces in ipairs(TANDAS) do
+        local cantidad = veces * conversion.gasta
+        if cantidad > hay then break end
+        local _, coste, alto = Compra(lotes, cantidad)
+        local total = Ganancia(cantidad, coste, venta, conversion)
+        filas[#filas + 1] = { veces = veces, alto = alto, cadaUno = total / veces, total = total }
+    end
+    return filas
 end
 
 -- ----------------------------------------------------------------------------
@@ -239,7 +256,11 @@ local function Pintar()
     end
     local columnas
     if #escalones == 0 then
-        texto = texto .. ("\n\n%sNo compensa comprar.|r El más barato: %s"):format(NARANJA, JA.Dinero(lotes[1].precio))
+        texto = texto .. ("\n\n%sNo compensa comprar.|r Si es para subir la profesión, perderías:"):format(NARANJA)
+        columnas = { { GRIS .. "Fabricas|r", GRIS .. "Hasta|r", GRIS .. "Cada vez|r", GRIS .. "En total|r" } }
+        for _, p in ipairs(Perdidas(lotes, venta, conversion)) do
+            columnas[#columnas + 1] = { tostring(p.veces), JA.Dinero(p.alto), ConSigno(p.cadaUno), ConSigno(p.total) }
+        end
     else
         columnas = { { GRIS .. "Hasta|r", GRIS .. "Compras|r", GRIS .. "El más caro|r", GRIS .. "En total|r" } }
         for _, e in ipairs(Resumir(escalones)) do

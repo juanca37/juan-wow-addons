@@ -33,6 +33,7 @@ La primera versión ya está: cada material cuenta como lo que se fabrica con é
 
 ## Propuestas sin decidir
 
+- **Aviso de Revancha:** un icono grande cuando se puede usar. Para el grito de batalla ya existe Battle Shout Reminder.
 - **Historial de aventuras:** cuánto ganaste en cada una y por hora, para saber qué sitio o qué negocio rinde más.
 - **Objetivo de oro:** cuánto falta para la montura contando la bolsa y la subasta.
 - **Aviso de bolsa casi llena.**
