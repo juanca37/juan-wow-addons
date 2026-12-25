@@ -20,21 +20,18 @@ Por comprobar en el juego: que lo vendido por cobrar se lea con el importe enter
 
 **Pieza común:** el cálculo del valor está en `JuansAddons`, para que todos den la misma cifra.
 
-## 2. Vender de golpe lo del vendedor
+## 2. Elegir recetas en `/juan`
 
-Dónde Vender ya marca qué renta más al vendedor. Posible extra: un botón que lo venda todo de una vez.
+Cada material sale con las recetas que el personaje se sabe y una casilla en cada una. Las nuevas aparecen desactivadas. Con varias activadas cuenta la que más da; sin ninguna, el material cuenta en bruto.
 
-## 3. Mejoras de las conversiones
+## 3. Recetas de varios materiales
 
-La primera versión ya está: cada material cuenta como lo que se fabrica con él, se elige con `/juan` y las recetas de un solo material se leen del juego.
+Bronce, acero y demás. Lo que llevas en la bolsa se reparte sin contar nada dos veces, y lo que sobra cuenta suelto.
 
-- Elegir sola la receta que más valga.
-- Recetas con varios materiales (bronce, acero), sin contar lo mismo dos veces y restando lo que se compra al vendedor.
+## 5. Historial de aventuras
 
-## Propuestas sin decidir
+Cuánto ganó en cada una y por hora, con la zona, para comparar sitios y negocios.
 
-- **Aviso de Revancha:** un icono grande cuando se puede usar. Para el grito de batalla ya existe Battle Shout Reminder.
-- **Historial de aventuras:** cuánto ganaste en cada una y por hora, para saber qué sitio o qué negocio rinde más.
-- **Objetivo de oro:** cuánto falta para la montura contando la bolsa y la subasta.
-- **Aviso de bolsa casi llena.**
-- **Aviso de ventas:** un mensaje con lo vendido en la subasta y lo que ganas con ello.
+## Descartadas
+
+Vender de golpe lo del vendedor, aviso de Revancha, objetivo de oro, aviso de bolsa casi llena y aviso de ventas.
