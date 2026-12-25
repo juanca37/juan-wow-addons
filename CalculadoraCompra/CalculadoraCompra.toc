@@ -8,3 +8,4 @@
 ## OptionalDeps: HistorialMateriales
 
 CalculadoraCompra.lua
+Tab.lua

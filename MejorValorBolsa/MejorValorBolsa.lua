@@ -258,7 +258,7 @@ local function CreateButton(name, parent)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button:SetScript("OnClick", function(self, mouseButton)
         if mouseButton == "RightButton" then
-            JA.OpenOptions()
+            JA.OpenWindow("recipes")
             return
         end
         ToggleAdventure()

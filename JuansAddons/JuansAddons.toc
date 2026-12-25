@@ -9,4 +9,5 @@
 
 JuansAddons.lua
 Conversions.lua
-Options.lua
+Window.lua
+RecipesTab.lua

@@ -12,7 +12,7 @@ local MAX_RETRIES = 10
 local MAX_LINES = 10
 local WIDTH = 360
 local COLUMNS = { 75, 60, 85, 115 }
-local GREEN, ORANGE, GREY = "|cff40ff40", "|cffff8040", "|cffb0b0b0"
+local ORANGE, GREY = "|cffff8040", "|cffb0b0b0"
 
 local panel
 local lastEvent = "ninguno" -- last auction house event, for /compra
@@ -129,12 +129,6 @@ end
 -- PANEL
 -- ----------------------------------------------------------------------------
 
--- "+40c" in green or "-10c" in orange.
-local function SignedMoney(copper)
-    if copper >= 0 then return GREEN .. "+" .. JA.FormatMoney(copper) .. "|r" end
-    return ORANGE .. "-" .. JA.FormatMoney(-copper) .. "|r"
-end
-
 -- `columns` is a list of rows with four texts each, or nil.
 local function Layout(title, text, columns, footer)
     panel.title:SetText(title)
@@ -181,7 +175,7 @@ local function RenderResults()
     for i = 1, math.min(#rows, MAX_LINES) do
         local row = rows[i]
         parts[i] = ("%s\n%s con el más barato (%s)"):format(C_Item.GetItemNameByID(row.material) or "?",
-            SignedMoney(row.profit), JA.FormatMoney(row.price))
+            JA.SignedMoney(row.profit), JA.FormatMoney(row.price))
     end
     Layout("Materiales para fabricar", table.concat(parts, "\n\n"), nil,
         GREY .. "Abre uno para ver cuánto ganas con cada precio.|r")
@@ -225,8 +219,8 @@ local function Render()
     if units > 1 then
         text = text .. ("\n\nSi compras %d, hasta %s:\nTe cuestan %s\nCon el más caro: %s\nEn total: %s"):format(
             units, JA.FormatMoney(highestPrice), JA.FormatMoney(cost),
-            SignedMoney(salePrice * conversion.makes / conversion.uses - highestPrice),
-            SignedMoney(Profit(units, cost, salePrice, conversion)))
+            JA.SignedMoney(salePrice * conversion.makes / conversion.uses - highestPrice),
+            JA.SignedMoney(Profit(units, cost, salePrice, conversion)))
     end
 
     local footer = {}
@@ -243,7 +237,7 @@ local function Render()
     else
         columns = { { GREY .. "Hasta|r", GREY .. "Compras|r", GREY .. "El más caro|r", GREY .. "En total|r" } }
         for _, e in ipairs(Sample(steps)) do
-            columns[#columns + 1] = { JA.FormatMoney(e.price), tostring(e.units), SignedMoney(e.each), SignedMoney(e.total) }
+            columns[#columns + 1] = { JA.FormatMoney(e.price), tostring(e.units), JA.SignedMoney(e.each), JA.SignedMoney(e.total) }
         end
         -- The game delivers the list in parts: there may be more profitable ones.
         if not current.complete and steps[#steps].price == listings[#listings].price then
