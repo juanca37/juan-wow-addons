@@ -1,6 +1,6 @@
 -- Mejor Valor Bolsa (best bag value)
 -- Adds up, stack by stack, whichever pays more: the vendor or the auction house
--- after the cut (Auctionator prices). Soulbound and grey items use the vendor
+-- after the cut (Auctionator prices). Soulbound items use the vendor
 -- price. Read only: it never sells, moves or deletes anything.
 
 local JA = JuansAddons
